@@ -1,0 +1,139 @@
+import { RATE, type Frame } from './analysis'
+
+const HOP_SECONDS = 0.02
+const FADE = Math.round(RATE * 0.012)
+export type VoicedRegion = { start: number; end: number; firstFrame: number; lastFrame: number }
+
+export function voicedRegions(frames: Frame[], length: number) {
+  const regions: VoicedRegion[] = []
+  let start = -1
+  for (let i = 0; i <= frames.length; i++) {
+    const current = frames[i]
+    const valid = current?.f0 != null && (current.hnr ?? 0) >= 2
+    const before = frames[i - 1]?.f0
+    const continuous = valid && before != null && Math.abs(Math.log2(current.f0! / before)) <= 0.43
+    if (start >= 0 && !continuous) {
+      if (i - start >= 3) regions.push({
+        start: Math.max(0, Math.round((frames[start].time - HOP_SECONDS / 2) * RATE)),
+        end: Math.min(length, Math.round((frames[i - 1].time + HOP_SECONDS / 2) * RATE)),
+        firstFrame: start, lastFrame: i - 1,
+      })
+      start = -1
+    }
+    if (start < 0 && valid) start = i
+  }
+  return regions
+}
+
+function periodAt(frames: Frame[], region: VoicedRegion, index: number) {
+  const offset = (index / RATE - frames[region.firstFrame].time) / HOP_SECONDS
+  const exact = Math.max(region.firstFrame, Math.min(region.lastFrame, region.firstFrame + offset))
+  const left = Math.floor(exact)
+  const a = frames[left].f0!
+  const b = frames[Math.min(region.lastFrame, left + 1)].f0!
+  return RATE / (a + (b - a) * (exact - left))
+}
+
+function matchingEpoch(input: Float32Array, anchor: number, period: number, end: number) {
+  const expected = Math.round(anchor + period)
+  const tolerance = Math.round(Math.min(24, period * 0.17))
+  const span = Math.round(period * 0.28)
+  let best = -1
+  let selected = expected
+  for (let i = Math.max(anchor + 1, expected - tolerance); i <= Math.min(end - span, expected + tolerance); i++) {
+    let cross = 0, firstPower = 0, secondPower = 0
+    for (let j = -span; j < span; j += 2) {
+      const a = input[anchor + j], b = input[i + j]
+      cross += a * b
+      firstPower += a * a
+      secondPower += b * b
+    }
+    const match = cross / Math.sqrt(firstPower * secondPower + 1e-20) - 0.055 * Math.abs(i - expected) / Math.max(1, tolerance)
+    if (match > best) { best = match; selected = i }
+  }
+  return selected
+}
+
+function epochs(input: Float32Array, frames: Frame[], region: VoicedRegion) {
+  const period = Math.round(periodAt(frames, region, region.start))
+  let anchor = region.start + period
+  for (let i = anchor; i < Math.min(region.end, region.start + 2 * period); i++) {
+    if (Math.abs(input[i]) > Math.abs(input[anchor])) anchor = i
+  }
+  const marks = [anchor]
+  while (anchor < region.end) {
+    const next = matchingEpoch(input, anchor, periodAt(frames, region, anchor), region.end)
+    if (next >= region.end) break
+    marks.push(next)
+    anchor = next
+  }
+  return marks
+}
+
+export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: VoicedRegion[], ratio: number) {
+  const output = new Float32Array(input)
+  if (Math.abs(ratio - 1) < 0.005) return output
+
+  for (const region of regions) {
+    const marks = epochs(input, frames, region)
+    if (marks.length < 2) continue
+    const sum = new Float64Array(region.end - region.start)
+    const weight = new Float64Array(sum.length)
+    let mark = 0
+    // Follow the input timeline while moving the pulse spacing. Reuse or skip
+    // grains at the same time in the phrase to preserve its duration.
+    for (let position = marks[0]; position < region.end; position += Math.max(RATE / 600, Math.min(RATE / 60, periodAt(frames, region, position) / ratio))) {
+      while (mark + 1 < marks.length && Math.abs(marks[mark + 1] - position) < Math.abs(marks[mark] - position)) mark++
+      const source = marks[mark]
+      const at = Math.round(position)
+      const width = Math.round(periodAt(frames, region, source) * 1.12)
+      for (let delta = -width + 1; delta < width; delta++) {
+        const i = at + delta - region.start
+        const j = source + delta
+        if (i < 0 || i >= sum.length || j < region.start || j >= region.end) continue
+        const window = 0.5 + 0.5 * Math.cos(Math.PI * delta / width)
+        sum[i] += input[j] * window
+        weight[i] += window
+      }
+    }
+    for (let i = 0; i < sum.length; i++) {
+      if (weight[i] < 1e-6) continue
+      const blend = Math.min(1, i / FADE, (sum.length - 1 - i) / FADE, weight[i] * 4)
+      const at = region.start + i
+      output[at] = (1 - blend) * input[at] + blend * sum[i] / weight[i]
+    }
+  }
+  return output
+}
+
+export function preserveBriefUnvoicedSounds(input: Float32Array, processed: Float32Array, frames: Frame[], regions: VoicedRegion[]) {
+  const step = Math.round(RATE * 0.005)
+  for (const region of regions) {
+    // A 40 ms pitch frame can straddle a stop or fricative. Test shorter
+    // fragments against adjacent cycles before applying the voiced changes.
+    const supported = (center: number) => {
+      const period = Math.round(periodAt(frames, region, center))
+      let first = 0, left = 0, right = 0, back = 0, ahead = 0
+      for (let i = Math.max(region.start + period, center - step); i < Math.min(region.end - period, center + step); i++) {
+        const value = input[i], earlier = input[i - period], later = input[i + period]
+        first += value ** 2
+        left += earlier ** 2
+        right += later ** 2
+        back += value * earlier
+        ahead += value * later
+      }
+      const local = Math.max(back / Math.sqrt(first * left + 1e-14), ahead / Math.sqrt(first * right + 1e-14))
+      return Math.max(0, Math.min(1, (local - 0.28) / 0.40))
+    }
+    let previous = 0
+    for (let start = region.start; start < region.end; start += step) {
+      const end = Math.min(start + step, region.end)
+      const next = supported(end)
+      for (let i = start; i < end; i++) {
+        const weight = previous + (next - previous) * (i - start) / (end - start)
+        processed[i] = input[i] * (1 - weight) + processed[i] * weight
+      }
+      previous = next
+    }
+  }
+}

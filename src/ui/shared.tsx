@@ -38,7 +38,7 @@ export function useAudioUrl(blob?: Blob) {
   return url
 }
 
-export function Player({ blob, label, duration, cursor, onTime, fileName }: { blob?: Blob; label: string; duration: number; cursor: number; onTime: (t: number) => void; fileName?: string }) {
+export function Player({ blob, label, duration, cursor, onTime, fileName, autoPlay = false }: { blob?: Blob; label: string; duration: number; cursor: number; onTime: (t: number) => void; fileName?: string; autoPlay?: boolean }) {
   const url = useAudioUrl(blob)
   const ref = useRef<HTMLAudioElement>(null)
   const [playing, play] = useState(false)
@@ -47,7 +47,7 @@ export function Player({ blob, label, duration, cursor, onTime, fileName }: { bl
     ref.current.currentTime = cursor
   }, [cursor])
   return <div className="player">
-    <audio ref={ref} src={url || undefined} onEnded={() => play(false)} onPlay={() => play(true)} onPause={() => play(false)}
+    <audio ref={ref} src={url || undefined} autoPlay={autoPlay} onEnded={() => play(false)} onPlay={() => play(true)} onPause={() => play(false)}
       onTimeUpdate={e => { if (e.currentTarget.currentTime >= duration) e.currentTarget.pause(); onTime(Math.min(duration, e.currentTarget.currentTime)) }} />
     <button className="play" type="button" disabled={!blob} aria-label={playing ? '일시정지' : '음성 재생'} onClick={() => {
       const audio = ref.current!

@@ -2,11 +2,10 @@ import { mean, median, percentile, type Analysis, type Frame } from './analysis'
 
 export type FormantTarget = { frequencies: number[]; f0: number; start: number; end: number; frames: number }
 
-export function selectFormantTarget(analysis: Analysis): FormantTarget | undefined {
+export function selectFormantTargets(analysis: Analysis, limit: number, minimumFrames = 3): FormantTarget[] {
   const voiced = analysis.frames.filter(frame => frame.f0 !== null && (frame.hnr ?? 0) >= 5
     && frame.formants.length >= 2 && frame.formants[1] > frame.formants[0])
-  let best: Frame[] = []
-  let bestScore = -Infinity
+  const candidates: { run: Frame[]; score: number }[] = []
 
   // Frames are 40 ms apart for formants. Keep a single similar run; averaging
   // unrelated vowels can produce a formant vector that never occurred.
@@ -21,27 +20,36 @@ export function selectFormantTarget(analysis: Analysis): FormantTarget | undefin
         || f2Jump > Math.max(110, seed.formants[1] * 0.08)) break
       run.push(next)
     }
-    if (run.length < 3) continue
+    if (run.length < minimumFrames) continue
     const hnr = mean(run.map(frame => frame.hnr!))
-    const score = run.length + Math.min(30, hnr) / 30
-    if (score > bestScore) { best = run; bestScore = score }
+    candidates.push({ run, score: run.length + Math.min(30, hnr) / 30 })
   }
-  if (!best.length) return undefined
+  candidates.sort((a, b) => b.score - a.score)
 
-  const frequencies: number[] = []
-  for (let i = 0; i < 4; i++) {
-    const values = best.flatMap(frame => frame.formants[i] ?? [])
-    if (values.length < Math.ceil(best.length * 0.7)) break
-    const middle = median(values)
-    if (i > 0 && middle <= frequencies[i - 1]) break
-    if (i > 1 && percentile(values, 0.9) - percentile(values, 0.1) > Math.max(160, middle * 0.07)) break
-    frequencies.push(middle)
+  const selected: FormantTarget[] = []
+  for (const { run } of candidates) {
+    const start = Math.max(0, run[0].time - 0.02)
+    const end = Math.min(analysis.duration, run.at(-1)!.time + 0.02)
+    if (selected.some(target => start < target.end && end > target.start)) continue
+    const frequencies: number[] = []
+    for (let i = 0; i < 4; i++) {
+      const values = run.flatMap(frame => frame.formants[i] ?? [])
+      if (values.length < Math.ceil(run.length * 0.7)) break
+      const middle = median(values)
+      if (i > 0 && middle <= frequencies[i - 1]) break
+      if (i > 1 && percentile(values, 0.9) - percentile(values, 0.1) > Math.max(160, middle * 0.07)) break
+      frequencies.push(middle)
+    }
+    if (frequencies.length < 2 || selected.some(target =>
+      Math.abs(Math.log2(frequencies[0] / target.frequencies[0])) < 0.14
+      && Math.abs(Math.log2(frequencies[1] / target.frequencies[1])) < 0.14,
+    )) continue
+    selected.push({ frequencies, f0: median(run.map(frame => frame.f0!)), start, end, frames: run.length })
+    if (selected.length >= limit) break
   }
-  return {
-    frequencies,
-    f0: median(best.map(frame => frame.f0!)),
-    start: Math.max(0, best[0].time - 0.02),
-    end: Math.min(analysis.duration, best.at(-1)!.time + 0.02),
-    frames: best.length,
-  }
+  return selected
+}
+
+export function selectFormantTarget(analysis: Analysis) {
+  return selectFormantTargets(analysis, 1)[0]
 }

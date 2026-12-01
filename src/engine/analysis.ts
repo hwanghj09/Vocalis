@@ -1,3 +1,4 @@
+import { transform } from './fft'
 import { estimateFormants, hasHarmonicStructure } from './formants'
 import { estimatePitch, pitchSignal } from './pitch'
 
@@ -32,28 +33,10 @@ export type Analysis = {
 export function powerSpectrum(samples: ArrayLike<number>, size = FFT_SIZE, window = true) {
   const real = new Float64Array(size)
   const imag = new Float64Array(size)
-  for (let i = 0, j = 0; i < size; i++) {
-    if (i < samples.length) real[j] = samples[i] * (window ? 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (samples.length - 1)) : 1)
-    let bit = size >> 1
-    while (bit > 0 && j & bit) { j ^= bit; bit >>= 1 }
-    j ^= bit
+  for (let i = 0; i < Math.min(samples.length, size); i++) {
+    real[i] = samples[i] * (window ? 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (samples.length - 1)) : 1)
   }
-  for (let length = 2; length <= size; length *= 2) {
-    const angle = -2 * Math.PI / length
-    for (let j = 0; j < length / 2; j++) {
-      const cosine = Math.cos(angle * j)
-      const sine = Math.sin(angle * j)
-      for (let i = j; i < size; i += length) {
-        const k = i + length / 2
-        const r = cosine * real[k] - sine * imag[k]
-        const q = sine * real[k] + cosine * imag[k]
-        real[k] = real[i] - r
-        imag[k] = imag[i] - q
-        real[i] += r
-        imag[i] += q
-      }
-    }
-  }
+  transform(real, imag)
   return real.slice(0, size / 2).map((r, i) => (r * r + imag[i] ** 2) * (4 / samples.length ** 2))
 }
 

@@ -1,9 +1,46 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
 
+function pcmWave(samples) {
+  const data = Buffer.alloc(44 + samples.length * 2)
+  data.write('RIFF'); data.writeUInt32LE(data.length - 8, 4); data.write('WAVEfmt ', 8)
+  data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22)
+  data.writeUInt32LE(16000, 24); data.writeUInt32LE(32000, 28); data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34)
+  data.write('data', 36); data.writeUInt32LE(samples.length * 2, 40)
+  for (let i = 0; i < samples.length; i++) data.writeInt16LE(Math.round(samples[i] * 28000), 44 + i * 2)
+  return data
+}
+
+function resonantRecording(pitch, formants, length) {
+  const poles = formants.map((frequency, i) => {
+    const radius = Math.exp(-Math.PI * (75 + i * 30) / 16000)
+    return { a: 2 * radius * Math.cos(2 * Math.PI * frequency / 16000), b: radius ** 2, previous: 0, older: 0 }
+  })
+  let phase = 0
+  const samples = Float32Array.from({ length }, () => {
+    phase += pitch / 16000
+    let value = phase >= 1 ? 1 : 0
+    if (phase >= 1) phase -= 1
+    for (const pole of poles) {
+      value += pole.a * pole.previous - pole.b * pole.older
+      pole.older = pole.previous
+      pole.previous = value
+    }
+    return value
+  })
+  const peak = samples.reduce((value, sample) => Math.max(value, Math.abs(sample)), 0)
+  return pcmWave(samples.map(sample => 0.6 * sample / peak))
+}
+
 const url = 'http://127.0.0.1:4173/Vocalis/'
+const fixtures = await mkdtemp(join(tmpdir(), 'vocalis-smoke-'))
+const microphone = join(fixtures, 'reference.wav')
+await writeFile(microphone, resonantRecording(184, [760, 1400, 2700, 3890], 48000))
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort', '--base', '/Vocalis/'], { stdio: 'inherit' })
 let browser
 try {
@@ -12,19 +49,27 @@ try {
     if (await fetch(url).then(response => response.ok, () => false)) break
     await delay(100)
   }
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--enable-unsafe-swiftshader', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--enable-unsafe-swiftshader', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + microphone] })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(30_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   const button = name => page.getByRole('button', { name, exact: typeof name === 'string' })
-  const nav = label => page.getByRole('navigation').getByRole('button', { name: new RegExp(label) }).click()
+  const nav = async label => {
+    const link = page.getByRole('navigation').getByRole('button', { name: new RegExp(label) })
+    if (!await link.isVisible()) await page.getByText('분석·실험 도구', { exact: true }).click()
+    await link.click()
+  }
   const resultTable = () => page.getByRole('table').first()
   await page.goto(url)
+  await page.getByRole('heading', { name: '내 목소리로 말하기' }).waitFor()
+  await page.getByText('아—, 에—, 이—, 오—, 우—.', { exact: true }).waitFor()
+  assert.equal(await button('텍스트 음성 만들기').isDisabled(), true)
+  if (process.env.VOCALIS_SCREENSHOT) await page.screenshot({ path: process.env.VOCALIS_SCREENSHOT, fullPage: true })
+  await nav('Dashboard')
   await page.getByText('20.0 s · 16 kHz · MONO').waitFor()
   assert.equal(await page.getByRole('img', { name: 'STFT 스펙트로그램' }).count(), 1)
   assert.match(await page.locator('.metric').first().innerText(), /1\d\d\.\d Hz/)
-  if (process.env.VOCALIS_SCREENSHOT) await page.screenshot({ path: process.env.VOCALIS_SCREENSHOT, fullPage: true })
 
   await nav('Analysis Lab')
   await button('역추정 실행').click()
@@ -35,12 +80,7 @@ try {
   assert.equal(await button('파일 선택').isDisabled(), true)
   await page.getByRole('checkbox').check()
   const frames = 16000 * 3
-  const wav = Buffer.alloc(44 + frames * 2)
-  wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22)
-  wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34)
-  wav.write('data', 36); wav.writeUInt32LE(frames * 2, 40)
-  for (let i = 0; i < frames; i++) wav.writeInt16LE(Math.round(7000 * Math.sin(2 * Math.PI * 184 * i / 16000)), 44 + i * 2)
+  const wav = pcmWave(Float32Array.from({ length: frames }, (_, i) => 0.25 * Math.sin(2 * Math.PI * 184 * i / 16000)))
   await page.getByLabel('오디오 파일', { exact: true }).setInputFiles({ name: 'known-tone.wav', mimeType: 'audio/wav', buffer: wav })
   await page.getByText('3.0 s · 16 kHz · MONO').waitFor()
   await button('음성 재생').click()
@@ -74,6 +114,7 @@ try {
   await button('현재 세션 저장').click()
   await page.getByText('이 브라우저에 세션을 저장했습니다.').waitFor()
   await page.reload()
+  await nav('Dashboard')
   await button(/예제 음성 세션.*실험 1개/s).click()
   await page.getByText('3.0 s · 16 kHz · MONO').waitFor()
   await nav('Audio Lab')
@@ -96,9 +137,61 @@ try {
   await page.getByRole('button', { name: /녹음 종료/ }).click()
   await page.getByText('마이크 녹음.wav', { exact: true }).first().waitFor()
   await page.getByText(/1\.\d s · 16 kHz · MONO/).waitFor()
+
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await nav('Voice Studio')
+  await button('내 목소리 녹음').click()
+  await page.getByRole('button', { name: /기준 녹음 종료 · [1-9]/ }).waitFor()
+  await page.getByRole('button', { name: /기준 녹음 종료/ }).click()
+  await page.getByText('발성 모델 준비', { exact: true }).waitFor()
+  await page.getByRole('img', { name: '드래그하여 회전하는 CHIMERA 성도 단면 3D 모델' }).waitFor()
+  await button('모델 소리 듣기').click()
+  await page.getByText('기준 모델 합성음', { exact: true }).waitFor()
+  const pitch = page.getByRole('slider', { name: '음높이 조절' })
+  await pitch.focus()
+  await pitch.press('ArrowUp')
+  await page.getByText(/\+1 반음/).waitFor()
+  const message = page.getByRole('textbox', { name: /읽을 문장/ })
+  await message.fill('안녕하세요. 3개를 준비해요.')
+  await button('텍스트 음성 만들기').click()
+  await page.getByText('텍스트 합성 음성', { exact: true }).waitFor()
+  const [spoken] = await Promise.all([page.waitForEvent('download'), button('WAV 저장').click()])
+  assert.equal(spoken.suggestedFilename(), 'Vocalis-spoken-synthetic-voice.wav')
+  await message.fill('Good morning. This is my voice.')
+  const dictionary = page.waitForResponse(response => response.url().endsWith('/engine/cmudict.txt.gz') && response.ok())
+  await button('텍스트 음성 만들기').click()
+  await dictionary
+  await page.getByText('텍스트 음성 만드는 중').waitFor({ state: 'hidden' })
+  assert.deepEqual(await page.getByRole('alert').allInnerTexts(), [])
+  await page.getByText('텍스트 합성 음성', { exact: true }).waitFor()
+  await button('녹음 따라 말하기').click()
+  assert.equal(await button('내용 파일 선택').isDisabled(), true)
+  assert.equal(await button('기준 목소리로 변환').isDisabled(), true)
+  await page.getByRole('checkbox', { name: /이 사람이 말한 음성/ }).check()
+  await page.getByLabel('내용 음성 파일', { exact: true }).setInputFiles({
+    name: 'speech.wav', mimeType: 'audio/wav', buffer: resonantRecording(117, [450, 1010, 2380, 3400], 32000),
+  })
+  await button('기준 목소리로 변환').click()
+  await page.getByText('변환된 합성 음성', { exact: true }).waitFor()
+  const [converted] = await Promise.all([page.waitForEvent('download'), button('WAV 저장').click()])
+  assert.equal(converted.suggestedFilename(), 'Vocalis-converted-synthetic-voice.wav')
+  const generated = await readFile(await converted.path())
+  assert.match(generated.subarray(0, 100).toString('ascii'), /SYNTHETIC VOICE - VOCALIS/)
+  assert.equal(generated.readUInt32LE(generated.indexOf('data') + 4), 64000)
+  await button('내용 음성 지우기').click()
+  assert.equal(await button('기준 목소리로 변환').isDisabled(), true)
+  assert.equal(await page.getByText('변환된 합성 음성', { exact: true }).count(), 0)
+  await button('목소리 저장').click()
+  await page.getByText('이 브라우저에 목소리를 저장했습니다.').waitFor()
+  const voices = page.getByRole('combobox', { name: '저장한 목소리' })
+  const savedVoice = await voices.inputValue()
+  await button('새 목소리').click()
+  await voices.selectOption(savedVoice)
+  await page.getByText('발성 모델 준비', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: input, playback, inverse fitting, physics, WASM/3D, export, recovery, deletion, mobile.')
+  console.log('Browser smoke passed: guided recording, automatic 3D model, Korean/English text, pitch controls, voice transfer, export, recovery, and mobile.')
 } finally {
   await browser?.close()
   server.kill()
+  await rm(fixtures, { recursive: true, force: true })
 }

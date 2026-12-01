@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Activity, ArrowDownToLine, ArrowRight, AudioLines, AudioWaveform, Beaker, ChartNoAxesCombined,
+  Activity, ArrowDownToLine, ArrowRight, ArrowRightLeft, AudioLines, AudioWaveform, Beaker, ChartNoAxesCombined,
   Check, CircleAlert, ClipboardList, FlaskConical, FolderOpen, LayoutDashboard, Menu, Mic,
   Plus, Radio, ShieldCheck, Square, Trash2, Upload, Waves, X,
 } from 'lucide-react'
@@ -8,15 +8,17 @@ import { ANALYSIS_METHOD, DURATIONS, RATE, type Analysis } from '../engine/analy
 import { decode, demo, record, wav } from '../engine/audio'
 import { DEFAULT_VOICE, SYNTH_RATE, VOWELS, type Synthesis, type Voice } from '../engine/chimera'
 import { DEFAULT_PHYSICS, EXPERIMENTS, type ExperimentId } from '../engine/experiments'
-import { selectFormantTarget } from '../engine/formant-target'
+import { selectFormantTargets, type FormantTarget } from '../engine/formant-target'
 import type { Jobs, Reply } from '../engine/jobs'
 import { oscillator, reflection, simulate } from '../engine/physics'
 import { csv, deleteSession, download, listSessions, saveSession, sessionReport, type Session } from '../engine/sessions'
 import { Profile, Tract3D } from './anatomy'
 import { Plot, Spectrogram, Wave } from './charts'
 import { Card, COLORS, Empty, fmt, pct, Player, Slider, Table } from './shared'
+import { MODEL_RECORD_SECONDS, VoiceStudio, type VoiceClip } from './VoiceStudio'
 
 const NAV = [
+  { id: 'transfer', title: 'Voice Studio', caption: '목소리 만들기', icon: ArrowRightLeft },
   { id: 'dashboard', title: 'Dashboard', caption: '연구 개요', icon: LayoutDashboard },
   { id: 'audio', title: 'Audio Lab', caption: '음성 입력', icon: AudioLines },
   { id: 'anatomy', title: 'Voice Anatomy', caption: '가상 발성 기관', icon: Radio },
@@ -26,9 +28,10 @@ const NAV = [
   { id: 'report', title: 'Research Report', caption: '연구보고서', icon: ClipboardList },
 ] as const
 type View = typeof NAV[number]['id']
+type Recording = { kind: 'reference' | 'speech'; seconds: number }
 const VOWEL_NAMES = ['아', '이', '우', '에', '오']
 const createSession = (sample = false): Session => ({
-  id: crypto.randomUUID(), name: sample ? '예제 음성 세션' : '새 연구 세션', created: new Date().toISOString(), updated: new Date().toISOString(),
+  id: crypto.randomUUID(), name: sample ? '예제 음성 세션' : '내 목소리', created: new Date().toISOString(), updated: new Date().toISOString(),
   consent: false, demo: sample, duration: 20, voice: DEFAULT_VOICE, settings: DEFAULT_PHYSICS,
   results: [], synthesisMode: 'vowel', phonemes: 'ma mi mu',
 })
@@ -36,7 +39,7 @@ const WASM = new URL(import.meta.env.BASE_URL + 'engine/chimera_wasm.wasm', docu
 const date = (value: string) => new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 
 export default function App() {
-  const [view, setView] = useState<View>('dashboard')
+  const [view, setView] = useState<View>('transfer')
   const [mobile, setMobile] = useState(false)
   const [session, setSession] = useState<Session>(() => createSession(true))
   const [stored, setStored] = useState<Session[]>([])
@@ -44,7 +47,13 @@ export default function App() {
   const [progress, setProgress] = useState(0)
   const [issue, setIssue] = useState('')
   const [notice, setNotice] = useState('')
-  const [recording, setRecording] = useState<number | null>(null)
+  const [recording, setRecording] = useState<Recording | null>(null)
+  const [speechConsent, setSpeechConsent] = useState(false)
+  const [speech, setSpeech] = useState<{ clip: VoiceClip; samples: Float32Array }>()
+  const [converted, setConverted] = useState<Jobs['transfer']['output']>()
+  const [modelAudio, setModelAudio] = useState<VoiceClip>()
+  const [spoken, setSpoken] = useState<VoiceClip>()
+  const [pitchSteps, setPitchSteps] = useState(0)
   const [cursor, setCursor] = useState(0)
   const [syntheticCursor, setSyntheticCursor] = useState(0)
   const [synthesis, setSynthesis] = useState<Synthesis>()
@@ -62,8 +71,9 @@ export default function App() {
   const current = NAV.find(item => item.id === view)!
   const { analysis, inverse } = session
   const improvedAnalysis = analysis?.method === ANALYSIS_METHOD
-  const target = useMemo(() => analysis && selectFormantTarget(analysis), [analysis])
-  const inputBlob = useMemo(() => session.original ?? (session.demo ? wav(demo(session.duration), RATE, true) : undefined), [session.original, session.demo, session.duration])
+  const observations = useMemo(() => analysis ? selectFormantTargets(analysis, 5, 2) : [], [analysis])
+  const target = observations.find(observation => observation.frames >= 3)
+  const inputBlob = useMemo(() => session.original ?? (session.demo && analysis ? wav(demo(session.duration), RATE, true) : undefined), [session.original, session.demo, session.duration, analysis])
   const syntheticBlob = useMemo(() => synthesis && wav(synthesis.samples, SYNTH_RATE, true), [synthesis])
   const reflectionValues = reflection(session.settings.area1, session.settings.area2)
 
@@ -95,9 +105,14 @@ export default function App() {
 
   useEffect(() => {
     void refresh()
-    run('analyze', '예제 음성 분석', { duration: 20 }, result => setSession(value => ({ ...value, analysis: result })))
     return () => { active.current?.terminate(); stopRecord.current?.() }
   }, [])
+
+  useEffect(() => {
+    if (view === 'dashboard' && session.demo && !analysis && !active.current) {
+      run('analyze', '예제 음성 분석', { duration: session.duration }, value => mutate({ analysis: value }))
+    }
+  }, [view, session.id, session.demo, analysis])
 
   useEffect(() => {
     if (!wavePlaying || !physics) return
@@ -105,37 +120,80 @@ export default function App() {
     return () => clearInterval(timer)
   }, [wavePlaying, physics])
 
-  function resetDerived() { setSynthesis(undefined); setPhysics(undefined); setWavePlaying(false); setCursor(0); setSyntheticCursor(0) }
+  function resetDerived() {
+    setSynthesis(undefined); setPhysics(undefined); setWavePlaying(false); setCursor(0); setSyntheticCursor(0)
+    setSpeech(undefined); setSpeechConsent(false); setPitchSteps(0); clearReferenceOutput()
+  }
 
-  async function loadAudio(blob: Blob, name: string) {
+  function clearReferenceOutput() { setModelAudio(undefined); setConverted(undefined); setSpoken(undefined) }
+
+  function referenceConsent(consent: boolean) {
+    mutate({ consent })
+    if (!consent) clearReferenceOutput()
+  }
+
+  function clearSpeech() { setSpeech(undefined); setConverted(undefined) }
+
+  async function loadAudio(blob: Blob, name: string, build = false) {
     if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
     setIssue(''); setNotice(''); setBusy('오디오 디코딩')
     try {
       const sound = await decode(blob)
-      setCursor(0)
-      mutate({ samples: sound.samples, original: blob, originalDuration: sound.originalDuration, sourceName: name, analysis: undefined, inverse: undefined, demo: false })
-      run('analyze', '음향 특징 분석', { samples: sound.samples, duration: session.duration }, result => mutate({ analysis: result }))
+      setCursor(0); setPitchSteps(0); clearReferenceOutput()
+      const duration = build ? MODEL_RECORD_SECONDS : session.duration
+      mutate({ samples: sound.samples, original: blob, originalDuration: sound.originalDuration, sourceName: name, duration,
+        name: build && session.demo ? '내 목소리' : session.name, analysis: undefined, inverse: undefined, demo: false })
+      if (build) {
+        run('voiceModel', '발성 모델 만드는 중', { samples: sound.samples, duration, voice: DEFAULT_VOICE }, result => {
+          mutate({ analysis: result.analysis, inverse: result.model })
+        })
+      } else run('analyze', '음향 특징 분석', { samples: sound.samples, duration }, result => mutate({ analysis: result }))
     } catch (error) { setBusy(null); showError(error instanceof DOMException ? new Error('오디오를 디코딩할 수 없습니다. 브라우저에서 지원하는 WAV 또는 다른 형식을 사용하세요.') : error) }
   }
 
-  async function startRecording() {
-    if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
+  async function capture(kind: Recording['kind'], seconds: number, onTake: (blob: Blob) => void) {
     setIssue('')
-    setRecording(0)
+    setRecording({ kind, seconds: 0 })
     try {
-      stopRecord.current = await record(setRecording, blob => {
+      stopRecord.current = await record(time => setRecording({ kind, seconds: time }), blob => {
         setRecording(null)
         stopRecord.current = null
-        void loadAudio(blob, '마이크 녹음.wav')
-      }, session.duration)
+        onTake(blob)
+      }, seconds)
     } catch { setRecording(null); setIssue('마이크를 열 수 없습니다. HTTPS 연결과 브라우저 마이크 권한을 확인하세요.') }
   }
 
-  async function persist() {
+  function startRecording(build = false) {
+    if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
+    void capture('reference', build ? MODEL_RECORD_SECONDS : session.duration, blob => void loadAudio(blob, '마이크 녹음.wav', build))
+  }
+
+  async function loadSpeech(blob: Blob, name: string) {
+    if (!speechConsent) { setIssue('내용 음성 사용 동의를 먼저 확인하세요.'); return }
+    setIssue(''); setNotice(''); setBusy('내용 음성 읽는 중')
+    try {
+      const { samples } = await decode(blob)
+      setSpeech({ clip: { name, blob, duration: samples.length / RATE }, samples })
+      setConverted(undefined)
+    } catch (error) {
+      showError(error instanceof DOMException ? new Error('내용 음성 파일을 읽을 수 없습니다. 지원하는 오디오 형식을 선택하세요.') : error)
+    } finally { setBusy(null) }
+  }
+
+  function buildModel(observation: FormantTarget) {
+    run('inverse', '가상 성도 역추정', {
+      target: observation.frequencies, voice: { ...session.voice, f0: observation.f0 },
+    }, result => {
+      mutate({ inverse: { ...result, observation } })
+      clearReferenceOutput()
+    })
+  }
+
+  async function persist(message = '이 브라우저에 세션을 저장했습니다.') {
     try {
       await saveSession(session)
       await refresh()
-      setNotice('이 브라우저에 세션을 저장했습니다.')
+      setNotice(message)
     } catch (error) { showError(error) }
   }
 
@@ -147,7 +205,7 @@ export default function App() {
         await deleteSession(session.id)
         setSession(createSession())
         resetDerived()
-        navigate('dashboard')
+        navigate(view === 'transfer' ? 'transfer' : 'dashboard')
         setNotice('연구 세션과 저장된 오디오를 삭제했습니다.')
       } else {
         const clear = (value: Session): Session => ({ ...value, original: undefined, samples: undefined, updated: new Date().toISOString() })
@@ -161,15 +219,15 @@ export default function App() {
   }
 
   const newSession = () => {
-    stopJob(); resetDerived(); setSession(createSession()); setIssue(''); setNotice(''); navigate('audio')
+    stopJob(); resetDerived(); setSession(createSession()); setIssue(''); setNotice(''); navigate('transfer')
   }
 
-  const fromSaved = (saved: Session) => {
-    stopJob(); resetDerived(); setSession(saved); setIssue(''); setNotice(''); navigate('dashboard')
+  const fromSaved = (saved: Session, destination: View = 'dashboard') => {
+    stopJob(); resetDerived(); setSession(saved); setIssue(''); setNotice(''); navigate(destination)
   }
 
   const example = () => {
-    setCursor(0)
+    setCursor(0); clearReferenceOutput()
     mutate({ demo: true, samples: undefined, original: undefined, originalDuration: 60, sourceName: undefined, analysis: undefined, inverse: undefined })
     run('analyze', '예제 음성 분석', { duration: session.duration }, result => mutate({ analysis: result }))
   }
@@ -252,7 +310,7 @@ export default function App() {
     <div className="split">
       <Card title="오디오 소스" detail="WAV · MP3 · M4A · FLAC · OGG">
         <div className="panel-body">
-          <label className="consent"><input type="checkbox" checked={session.consent} disabled={!canWork} onChange={e => mutate({ consent: e.target.checked })} />
+          <label className="consent"><input type="checkbox" checked={session.consent} disabled={!canWork} onChange={e => referenceConsent(e.target.checked)} />
             <span>본인의 음성이거나 사용 동의를 받은 음성입니다.</span></label>
           <div className={'drop-zone' + (dragging ? ' dragging' : '')} onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
             onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f && canWork) void loadAudio(f, f.name) }}>
@@ -263,8 +321,8 @@ export default function App() {
             const file = e.target.files?.[0]; e.target.value = ''; if (file) void loadAudio(file, file.name)
           }} />
           <div className="actions">
-            {recording === null ? <button className="button primary" disabled={!canWork || !session.consent} onClick={() => void startRecording()}><Mic size={16} />마이크 녹음</button> :
-              <button className="button primary" disabled={!stopRecord.current} onClick={() => stopRecord.current?.()}><Square size={15} />녹음 종료 · {fmt(recording)}초</button>}
+            {recording?.kind !== 'reference' ? <button className="button primary" disabled={!canWork || !session.consent} onClick={() => startRecording()}><Mic size={16} />마이크 녹음</button> :
+              <button className="button primary" disabled={!stopRecord.current} onClick={() => stopRecord.current?.()}><Square size={15} />녹음 종료 · {fmt(recording.seconds)}초</button>}
             <button className="button" disabled={!canWork} onClick={example}><AudioWaveform size={16} />예제 사용</button>
           </div>
           <p className="small muted">녹음은 선택한 분석 길이에 도달하면 멈춥니다. 입력 오디오는 이 기기에서 처리합니다.</p>
@@ -275,7 +333,9 @@ export default function App() {
           <label className="field"><span>분석 길이</span><select value={session.duration} disabled={!canWork} onChange={e => mutate({ duration: Number(e.target.value) })}>{DURATIONS.map(d => <option key={d} value={d}>{d}초 {d === 20 ? '(기본)' : ''}</option>)}</select></label>
           <button className="button primary full" disabled={!canWork || (!session.samples && !session.demo)} onClick={() => {
             setCursor(0)
-            run('analyze', '음향 특징 분석', { samples: session.samples, duration: session.duration }, value => mutate({ analysis: value, inverse: undefined }))
+            run('analyze', '음향 특징 분석', { samples: session.samples, duration: session.duration }, value => {
+              mutate({ analysis: value, inverse: undefined }); clearReferenceOutput()
+            })
           }}><Activity size={17} />분석 실행</button>
           <dl className="data-list"><div><dt>입력 길이</dt><dd>{fmt(session.originalDuration ?? (session.demo ? 60 : undefined))} s</dd></div>
             <div><dt>계산 시간</dt><dd>{fmt(analysis?.elapsed, 0)} ms</dd></div><div><dt>활동 구간 수</dt><dd>{analysis?.segments.length ?? '—'}</dd></div></dl>
@@ -285,6 +345,69 @@ export default function App() {
     </div>
     <div className="split monitor-grid">{inputPanel(true)}{quality()}</div>
   </>
+
+  const transferLab = () => {
+    const model = session.consent && !session.demo ? inverse : undefined
+    const referenceF0 = analysis?.f0.value ?? model?.voice.f0
+    const pitch = Math.max(60, Math.min(600, (referenceF0 ?? DEFAULT_VOICE.f0) * 2 ** (pitchSteps / 12)))
+    const referenceVoice = model && { ...model.voice, f0: pitch }
+    const inputControls = { enabled: canWork, canStop: !!stopRecord.current, onStop: () => stopRecord.current?.() }
+    return <>
+      <header className="studio-heading">
+        <h1>내 목소리로 <em>말하기</em></h1>
+        <p>한 번 녹음해 발성 모델을 만들고, 원하는 문장이나 다른 녹음을 그 목소리로 들어보세요.</p>
+      </header>
+      <VoiceStudio
+        reference={{
+          ...inputControls, consent: session.consent, onConsent: referenceConsent,
+          clip: session.original ? { blob: session.original, name: session.sourceName ?? '기준 음성', duration: analysis?.duration ?? session.originalDuration ?? 0 } : undefined,
+          recording: recording?.kind === 'reference' ? recording.seconds : undefined,
+          onFile: file => void loadAudio(file, file.name, true), onRecord: () => startRecording(true),
+        }}
+        speech={{
+          ...inputControls, consent: speechConsent, clip: speech?.clip,
+          recording: recording?.kind === 'speech' ? recording.seconds : undefined,
+          onConsent: consent => { setSpeechConsent(consent); if (!consent) clearSpeech() },
+          onFile: file => void loadSpeech(file, file.name),
+          onRecord: () => void capture('speech', 60, blob => void loadSpeech(blob, '내용 마이크 녹음.wav')),
+        }}
+        model={model} pitch={pitch} pitchSteps={pitchSteps} enabled={canWork}
+        preview={model && modelAudio} spoken={model && spoken} converted={model && speechConsent ? converted : undefined}
+        canBuild={canWork && session.consent && !session.demo && observations.length > 0}
+        currentId={session.id} models={stored.filter(item => item.consent && !item.demo && item.inverse)
+          .map(item => ({ id: item.id, name: item.name + ' · ' + date(item.updated) }))}
+        onBuild={() => {
+          if (!observations.length || !session.consent || session.demo) return
+          run('transferModel', '기준 목소리 역추정', {
+            observations, voice: { ...session.voice, f0: referenceF0 ?? observations[0].f0 },
+          }, result => {
+            mutate({ inverse: result })
+            clearReferenceOutput()
+          })
+        }}
+        onPreview={() => {
+          if (!referenceVoice) return
+          run('synthesize', '기준 모델 합성', { voice: referenceVoice, mode: 'vowel', text: '' }, result => {
+            setModelAudio({ blob: wav(result.samples, SYNTH_RATE, true), name: '기준 모델 합성음', duration: result.samples.length / SYNTH_RATE })
+          })
+        }}
+        onSpeak={text => {
+          if (!referenceVoice) return
+          setSpoken(undefined)
+          run('speak', '텍스트 음성 만드는 중', { text, voice: referenceVoice }, samples => {
+            setSpoken({ blob: wav(samples, SYNTH_RATE, true), name: '텍스트 합성 음성', duration: samples.length / SYNTH_RATE })
+          })
+        }}
+        onConvert={() => {
+          if (!referenceVoice || !speech || !speechConsent) return
+          run('transfer', '내용 음성에 기준 모델 적용', { speech: speech.samples, voice: referenceVoice }, setConverted)
+        }}
+        onPitch={steps => { setPitchSteps(steps); clearReferenceOutput() }}
+        onSave={() => void persist('이 브라우저에 목소리를 저장했습니다.')}
+        onOpenModel={id => { const saved = stored.find(item => item.id === id); if (saved) fromSaved(saved, 'transfer') }}
+        onClearSpeech={clearSpeech} />
+    </>
+  }
 
   const anatomyLab = () => <>
     <PageTitle label="Voice Anatomy" title="가상 발성 기관" detail="CHIMERA의 성도 구조와 음압 데이터를 관찰하고 물리 합성음을 들어보세요." />
@@ -391,9 +514,7 @@ export default function App() {
         <Card title="배음 분석" detail="대표 F0의 정수배 주변 스펙트럼 레벨"><Plot label="배음 레벨" xUnit="Hz" yUnit="dB" series={[{ color: COLORS[0], dots: true, points: analysis.harmonics.map(h => [h.frequency, h.level]) }]} /></Card>
       </div>
       <Card title="발성 모델 역추정" detail="안정 유성 구간의 포먼트를 CHIMERA 성도 모델에 적합"
-        action={<button className="button primary" disabled={!canWork || !target} onClick={() => target && run('inverse', '가상 성도 역추정', {
-          target: target.frequencies, voice: { ...session.voice, f0: target.f0 },
-        }, result => mutate({ inverse: { ...result, observation: target } }))}><Activity size={16} />역추정 실행</button>}>
+        action={<button className="button primary" disabled={!canWork || !target} onClick={() => { if (target) buildModel(target) }}><Activity size={16} />역추정 실행</button>}>
         <div className="panel-body">
           {!target && <p className="warning small">안정된 포먼트가 두 개 이상 필요합니다. 한 모음을 길게 발음한 녹음을 사용하세요.</p>}
           {!inverse && target && <p className="small muted">선택된 분석 구간 {fmt(target.start, 2)}–{fmt(target.end, 2)}초 · 포먼트 {target.frequencies.length}개</p>}
@@ -406,7 +527,8 @@ export default function App() {
               <div><dt>유효 후보 평가</dt><dd>{inverse.candidateCount}개 · {fmt(inverse.elapsed, 0)} ms</dd></div></dl>
             <Table rows={inverse.alternatives.map(row => ({ 모음: row.vowel, 혼합_계수: row.body, 턱_cm: row.jaw, 길이_cm: row.length, RMSE_Hz: row.rmse }))} />
             <p className="small muted">길이 범위는 최적 오차 +100 Hz 이내인 모든 탐색 후보에서 계산합니다. 표에는 서로 다른 모양의 대표 후보를 표시합니다.</p>
-            <button className="button" onClick={() => { mutate({ voice: inverse.voice }); setSynthesis(undefined); navigate('anatomy') }}>모델을 Voice Anatomy에서 열기<ArrowRight size={16} /></button>
+            <div className="actions"><button className="button" onClick={() => { mutate({ voice: inverse.voice }); setSynthesis(undefined); navigate('anatomy') }}>모델을 Voice Anatomy에서 열기<ArrowRight size={16} /></button>
+              {!session.demo && session.consent && <button className="button" onClick={() => navigate('transfer')}>이 모델로 목소리 변환<ArrowRightLeft size={16} /></button>}</div>
           </>}
         </div>
       </Card>
@@ -505,22 +627,29 @@ export default function App() {
     </Card>
   </>
 
-  const pages = { dashboard, audio: audioLab, anatomy: anatomyLab, physics: physicsLab, analysis: analysisLab, experiments: experimentLab, report: reportLab }
+  const pages = { dashboard, audio: audioLab, transfer: transferLab, anatomy: anatomyLab, physics: physicsLab, analysis: analysisLab, experiments: experimentLab, report: reportLab }
   return <div className="app-shell">
     {mobile && <button className="scrim" aria-label="메뉴 닫기" onClick={() => setMobile(false)} />}
     <aside className={'sidebar' + (mobile ? ' visible' : '')}>
-      <button className="brand" onClick={() => navigate('dashboard')} aria-label="Vocalis 대시보드">
-        <span className="brand-icon"><AudioWaveform size={21} /></span><span><strong>Vocalis</strong><small>RESEARCH STUDIO</small></span>
+      <button className="brand" onClick={() => navigate('transfer')} aria-label="Vocalis 목소리 만들기">
+        <span className="brand-icon"><AudioWaveform size={21} /></span><span><strong>Vocalis</strong><small>VOICE STUDIO</small></span>
       </button>
-      <nav aria-label="실험실"><p>WORKSPACE</p>{NAV.map(({ id, title, caption, icon: Icon }) =>
-        <button className={view === id ? 'nav-active' : ''} aria-current={view === id ? 'page' : undefined} key={id} onClick={() => navigate(id)}><Icon size={18} /><span>{title}<small>{caption}</small></span>{view === id && <i />}</button>)}</nav>
+      <nav aria-label="Vocalis 메뉴">
+        <button className={view === 'transfer' ? 'nav-active' : ''} aria-current={view === 'transfer' ? 'page' : undefined} onClick={() => navigate('transfer')}>
+          <ArrowRightLeft size={18} /><span>Voice Studio<small>목소리 만들기</small></span>{view === 'transfer' && <i />}</button>
+        <details className="studio-labs" open={view !== 'transfer'}>
+          <summary>분석·실험 도구</summary>
+          {NAV.filter(item => item.id !== 'transfer').map(({ id, title, caption, icon: Icon }) =>
+            <button className={view === id ? 'nav-active' : ''} aria-current={view === id ? 'page' : undefined} key={id} onClick={() => navigate(id)}><Icon size={18} /><span>{title}<small>{caption}</small></span>{view === id && <i />}</button>)}
+        </details>
+      </nav>
       <div className="sidebar-bottom"><div className="local"><ShieldCheck size={17} /><div><strong>기기 내 분석</strong><small>음성 파일은 전송되지 않습니다</small></div></div><span>VOCALIS v0.1.0</span></div>
     </aside>
     <div className="workspace">
       <header className="topbar"><div><button className="icon-button menu-toggle" aria-label="메뉴" onClick={() => setMobile(value => !value)}><Menu size={21} /></button>
         <span className="breadcrumb">Workspace <i>/</i> <strong>{current.title}</strong></span></div>
         <div className="top-actions"><span className="local-status"><i className="green dot" />LOCAL PROCESSING</span>
-          <button className="button small-button" disabled={!canWork} onClick={newSession}><Plus size={16} />새 세션</button></div>
+          <button className="button small-button" disabled={!canWork} onClick={newSession}><Plus size={16} />새 목소리</button></div>
       </header>
       <main className="content">
         {busy && <div role="status" className="banner working"><Activity size={18} /><strong>{busy}</strong><progress max="1" value={progress || undefined} />

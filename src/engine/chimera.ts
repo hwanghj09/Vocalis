@@ -1,5 +1,6 @@
 import { mean } from './analysis'
 import type { FormantTarget } from './formant-target'
+import { hasHangul, normalizeSpeechText } from './speech-text'
 
 export const CHIMERA_REVISION = '9ce7771455630d616f29a4aa5cf1e152643ddb75'
 export const SYNTH_RATE = 48000
@@ -15,7 +16,11 @@ export type Tract = {
 type Transfer = { freqs: number[]; db: number[]; formants: number[] }
 type ModelArgs = { model: number; artic: Record<string, number> }
 type FitCandidate = { voice: Voice; formants: number[]; rmse: number }
-type Gesture = { t0: number; t1: number; rampIn: number; rampOut: number; strength: number; speed?: number; releaseHold?: number; tag?: number; targets: Record<string, number> }
+type Gesture = { t0: number; t1: number; rampIn: number; rampOut: number; strength: number; speed?: number; releaseHold?: number; tag?: number; label?: string; targets: Record<string, number> }
+type Segment = { ipa: string; stress?: number; wordEnd?: boolean }
+type Syllable = { onset: Segment[]; nucleus: Segment; coda: Segment[]; wordEnd: boolean }
+type Phrase = { segments: Segment[]; intonation?: 'statement' | 'question'; pause?: number }
+type SpeechPlan = { end: number; gestures: Gesture[]; segments: { ipa: string; kind: string }[] }
 type Fn = (...values: number[]) => number
 type EngineExports = Record<string, Fn> & { memory: WebAssembly.Memory }
 type Catalog = { neutral: Record<string, number>; articKeys: string[]; vowelTargets: Record<string, Record<string, { artic: Record<string, number> }>> }
@@ -43,6 +48,7 @@ export class Chimera {
   private encoder = new TextEncoder()
   private decoder = new TextDecoder()
   private fitFormants = new Map<string, number[]>()
+  private dictionaryLoaded = false
 
   constructor(instance: WebAssembly.Instance) {
     this.exports = instance.exports as unknown as EngineExports
@@ -110,7 +116,48 @@ export class Chimera {
     return { time: header[10], f0: header[3], lung: header[5], areas: Array.from(view.subarray(0, cells)), rms: Array.from(view.subarray(cells, 2 * cells)), flow: Array.from(view.subarray(2 * cells, 3 * cells)), glottal: Array.from(view.subarray(3 * cells)) }
   }
 
+  speak(voice: Voice, text: string, dictionary = '', progress?: (fraction: number) => void) {
+    const normalized = normalizeSpeechText(text)
+    if (dictionary && !this.dictionaryLoaded) {
+      this.call('g2pLoad', { text: dictionary })
+      this.dictionaryLoaded = true
+    }
+    const korean = hasHangul(normalized)
+    const phrases = korean ? this.koreanPhrases(normalized) : this.call<Phrase[]>('g2pPhrases', { text: normalized })
+    if (!phrases.some(phrase => phrase.segments.length)) throw new Error('읽을 수 있는 한글 또는 영어 문장을 입력하세요.')
+    const plan = this.call<SpeechPlan>('planPhrases', {
+      phrases,
+      options: { t0: 0.08, body: bodyMix(voice), f0: voice.f0, rate: korean ? 1.03 : 1, accent: korean ? 0.08 : 0.14, englishSpeech: !korean },
+    })
+    if (plan.end > 40) throw new Error('말할 내용이 깁니다. 문장을 나눠서 다시 시도하세요.')
+    const vowels = new Set(plan.segments.filter(segment => segment.kind === 'vowel').map(segment => segment.ipa))
+    for (const gesture of plan.gestures) {
+      if (gesture.label && vowels.has(gesture.label) && Number.isFinite(gesture.targets.jaw)) {
+        gesture.targets.jaw = clamp(gesture.targets.jaw + voice.jaw * 0.65, 0.12, 3)
+      }
+    }
+    return this.render(voice, 'ipa', '', 2, { plan, progress }).samples
+  }
+
+  private koreanPhrases(text: string): Phrase[] {
+    return [...text.matchAll(/([^.,!?;:\n…]+)([.,!?;:\n…]*)/g)].flatMap(([, words, delimiter]) => {
+      const syllables = this.call<Syllable[]>('lyricsToSyllables', { text: words, lang: 'en' })
+      let wordStart = true
+      const segments = syllables.flatMap(syllable => {
+        const phones = [...syllable.onset, { ...syllable.nucleus, stress: syllable.nucleus.stress ?? (wordStart ? 2 : 0) }, ...syllable.coda]
+        wordStart = syllable.wordEnd
+        phones[phones.length - 1] = { ...phones[phones.length - 1], wordEnd: syllable.wordEnd }
+        return phones
+      })
+      return segments.length ? [{ segments, intonation: delimiter.includes('?') ? 'question' : 'statement', pause: /[.!?\n…]/.test(delimiter) ? 0.22 : 0.12 }] : []
+    })
+  }
+
   synthesize(voice: Voice, mode: SynthesisMode = 'vowel', text = 'ma mi mu', seconds = 2): Synthesis {
+    return this.render(voice, mode, text, seconds)
+  }
+
+  private render(voice: Voice, mode: SynthesisMode, text: string, seconds: number, speech?: { plan: SpeechPlan; progress?: (fraction: number) => void }): Synthesis {
     const start = performance.now()
     const { tract, transfer } = this.geometry(voice)
     const e = this.exports
@@ -133,7 +180,10 @@ export class Chimera {
       source[9] = 0
       e.engine_set_source(handle)
       let duration = clamp(seconds, 0.5, 6)
-      if (mode === 'ipa') {
+      if (speech) {
+        this.schedule(handle, speech.plan.gestures)
+        duration = Math.max(0.7, speech.plan.end + 0.42)
+      } else if (mode === 'ipa') {
         const segments = this.call<unknown[]>('tokenizeIpa', { text: text.slice(0, 70) })
         if (!segments.length) throw new Error('지원하는 IPA 기호를 입력하세요.')
         const plan = this.call<{ end: number; gestures: Gesture[] }>('planUtterance', {
@@ -157,7 +207,9 @@ export class Chimera {
         const n = Math.min(block, out.length - i)
         const address = e.engine_render(handle, n)
         out.set(new Float32Array(e.memory.buffer, address, n), i)
-        telemetry.push(this.telemetry(handle))
+        if (speech) {
+          if (i % (block * 18) === 0) speech.progress?.((i + n) / out.length)
+        } else telemetry.push(this.telemetry(handle))
       }
     } finally { e.engine_free(handle) }
     if (!out.every(Number.isFinite) || !out.some(sample => Math.abs(sample) > 1e-7)) throw new Error('CHIMERA가 유효한 합성 신호를 생성하지 못했습니다.')
