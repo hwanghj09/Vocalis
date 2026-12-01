@@ -146,7 +146,9 @@ meter::-webkit-meter-optimum-value { background: linear-gradient(90deg, #765cc9,
 .studio-script-heading, .studio-text-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .studio-script-heading strong { font-size: 13px; }.studio-script-heading small, .studio-text-label small { color: var(--muted); font: 10px monospace; white-space: nowrap; }
 .script-line { border-radius: 6px; padding: 5px; line-height: 1.55; color: #ded2e9; font-size: 12px; }.script-line.current { background: #4f332f; color: #ffd0b8; }
-.studio-script progress { width: 100%; }
+.studio-script output { color: #ffd0b8; font: 12px monospace; }
+.studio-script-nav { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 6px; }
+.studio-script-nav small { color: var(--muted); font: 11px monospace; }
 .studio-model, .studio-model-empty { border-radius: 9px; border: 1px solid #362b48; background: radial-gradient(ellipse at 48% 45%, #2a213b, #15131e); overflow: hidden; }
 .studio-model-empty { margin: 16px; min-height: 260px; display: grid; justify-items: center; align-content: center; gap: 11px; color: #a899c5; font-size: 12px; text-align: center; }
 .studio-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }.studio-mode .button { padding-inline: 6px; gap: 5px; white-space: normal; }

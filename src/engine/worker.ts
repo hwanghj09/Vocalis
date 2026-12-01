@@ -1,10 +1,10 @@
-import { analyze } from './analysis'
+import { analyze, RATE } from './analysis'
 import { demo } from './audio'
 import { getChimera } from './chimera'
 import { experiment } from './experiments'
-import { selectFormantTargets } from './formant-target'
 import type { Reply, Request } from './jobs'
 import { simulate } from './physics'
+import { referenceProfile } from './reference-profile'
 import { estimateTransferModel, transferVoice } from './voice-transfer'
 import { hasHangul, hasLatin, normalizeSpeechText } from './speech-text'
 
@@ -21,10 +21,10 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'transferModel': return estimateTransferModel(await getChimera(data.wasm), data.observations, data.voice, progress)
         case 'transfer': return transferVoice(await getChimera(data.wasm), data.speech, data.voice, progress)
         case 'voiceModel': {
-          const analysis = analyze(data.samples, data.duration, fraction => progress(0.62 * fraction))
-          const observations = selectFormantTargets(analysis, 5, 2)
+          const analysis = analyze(data.samples, data.samples.length / RATE, fraction => progress(0.62 * fraction))
+          const { f0, observations } = referenceProfile(analysis, data.cues)
           const model = observations.length ? estimateTransferModel(
-            await getChimera(data.wasm), observations, { ...data.voice, f0: analysis.f0.value ?? observations[0].f0 },
+            await getChimera(data.wasm), observations, { ...data.voice, f0: f0 ?? observations[0].f0 },
             fraction => progress(0.62 + 0.38 * fraction),
           ) : undefined
           return { analysis, model }

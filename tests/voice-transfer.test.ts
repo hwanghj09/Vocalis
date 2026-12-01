@@ -4,12 +4,31 @@ import { analyze, median, RATE, spectralDistance } from '../src/engine/analysis'
 import { resample, wav } from '../src/engine/audio'
 import { Chimera, DEFAULT_VOICE, SYNTH_RATE, type Voice } from '../src/engine/chimera'
 import { selectFormantTarget } from '../src/engine/formant-target'
+import { referenceProfile } from '../src/engine/reference-profile'
 import { estimateTransferModel, transferVoice } from '../src/engine/voice-transfer'
 
 describe('voice transfer', async () => {
   const { instance } = await WebAssembly.instantiate(new Uint8Array(await readFile('public/engine/chimera_wasm.wasm')).buffer)
   const engine = new Chimera(instance)
   const render = (voice: Voice) => resample(engine.synthesize(voice, 'vowel', '', 0.9).samples, SYNTH_RATE)
+
+  it('takes the reference pitch from the marked reading after the held vowels', () => {
+    const held = render({ ...DEFAULT_VOICE, f0: 226 })
+    const sentence = render({ ...DEFAULT_VOICE, vowel: 'e', f0: 124 })
+    const offset = 3 * held.length + RATE / 5
+    const recording = new Float32Array(offset + sentence.length)
+    for (let i = 0; i < 3; i++) recording.set(held, i * held.length)
+    recording.set(sentence, offset)
+    const analysis = analyze(recording, recording.length / RATE)
+    const firstSentence = offset / RATE
+    const guided = referenceProfile(analysis, [
+      { time: 0, section: 'vowels' }, { time: firstSentence, section: 'sentences' },
+    ])
+    expect(analysis.f0.value).toBeGreaterThan(210)
+    expect(guided.f0).toBeCloseTo(124, -1)
+    expect(guided.observations[0]?.end).toBeLessThan(firstSentence)
+    expect(referenceProfile(analysis, [{ time: 0, section: 'vowels' }]).f0).toBe(analysis.f0.value)
+  }, 30000)
 
   it('rejects a spurious leading pitch peak when preparing the reference tract', () => {
     const voice = { ...DEFAULT_VOICE, body: 0.625, vowel: 'i' as const, f0: 165 }

@@ -5,17 +5,18 @@ import {
   Plus, Radio, ShieldCheck, Square, Trash2, Upload, Waves, X,
 } from 'lucide-react'
 import { ANALYSIS_METHOD, DURATIONS, RATE, type Analysis } from '../engine/analysis'
-import { decode, demo, record, wav } from '../engine/audio'
+import { decode, demo, MAX_INPUT_SECONDS, record, wav } from '../engine/audio'
 import { DEFAULT_VOICE, SYNTH_RATE, VOWELS, type Synthesis, type Voice } from '../engine/chimera'
 import { DEFAULT_PHYSICS, EXPERIMENTS, type ExperimentId } from '../engine/experiments'
 import { selectFormantTargets, type FormantTarget } from '../engine/formant-target'
 import type { Jobs, Reply } from '../engine/jobs'
 import { oscillator, reflection, simulate } from '../engine/physics'
+import type { RecordingCue } from '../engine/reference-profile'
 import { csv, deleteSession, download, listSessions, saveSession, sessionReport, type Session } from '../engine/sessions'
 import { Profile, Tract3D } from './anatomy'
 import { Plot, Spectrogram, Wave } from './charts'
 import { Card, COLORS, Empty, fmt, pct, Player, Slider, Table } from './shared'
-import { MODEL_RECORD_SECONDS, VoiceStudio, type VoiceClip } from './VoiceStudio'
+import { VoiceStudio, type VoiceClip } from './VoiceStudio'
 
 const NAV = [
   { id: 'transfer', title: 'Voice Studio', caption: '목소리 만들기', icon: ArrowRightLeft },
@@ -48,6 +49,7 @@ export default function App() {
   const [issue, setIssue] = useState('')
   const [notice, setNotice] = useState('')
   const [recording, setRecording] = useState<Recording | null>(null)
+  const [promptLine, setPromptLine] = useState(0)
   const [speechConsent, setSpeechConsent] = useState(false)
   const [speech, setSpeech] = useState<{ clip: VoiceClip; samples: Float32Array }>()
   const [converted, setConverted] = useState<Jobs['transfer']['output']>()
@@ -67,6 +69,7 @@ export default function App() {
   const [confirmation, setConfirmation] = useState<'audio' | 'session' | null>(null)
   const active = useRef<Worker | null>(null)
   const stopRecord = useRef<(() => void) | null>(null)
+  const recordingGuide = useRef<{ time: number; cues: RecordingCue[] } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const current = NAV.find(item => item.id === view)!
   const { analysis, inverse } = session
@@ -134,17 +137,17 @@ export default function App() {
 
   function clearSpeech() { setSpeech(undefined); setConverted(undefined) }
 
-  async function loadAudio(blob: Blob, name: string, build = false) {
+  async function loadAudio(blob: Blob, name: string, build = false, cues?: RecordingCue[]) {
     if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
     setIssue(''); setNotice(''); setBusy('오디오 디코딩')
     try {
       const sound = await decode(blob)
       setCursor(0); setPitchSteps(0); clearReferenceOutput()
-      const duration = build ? MODEL_RECORD_SECONDS : session.duration
+      const duration = build ? MAX_INPUT_SECONDS : session.duration
       mutate({ samples: sound.samples, original: blob, originalDuration: sound.originalDuration, sourceName: name, duration,
         name: build && session.demo ? '내 목소리' : session.name, analysis: undefined, inverse: undefined, demo: false })
       if (build) {
-        run('voiceModel', '발성 모델 만드는 중', { samples: sound.samples, duration, voice: DEFAULT_VOICE }, result => {
+        run('voiceModel', '발성 모델 만드는 중', { samples: sound.samples, voice: DEFAULT_VOICE, cues }, result => {
           mutate({ analysis: result.analysis, inverse: result.model })
         })
       } else run('analyze', '음향 특징 분석', { samples: sound.samples, duration }, result => mutate({ analysis: result }))
@@ -155,17 +158,38 @@ export default function App() {
     setIssue('')
     setRecording({ kind, seconds: 0 })
     try {
-      stopRecord.current = await record(time => setRecording({ kind, seconds: time }), blob => {
+      stopRecord.current = await record(time => {
+        if (kind === 'reference' && recordingGuide.current) recordingGuide.current.time = time
+        setRecording({ kind, seconds: time })
+      }, blob => {
         setRecording(null)
         stopRecord.current = null
         onTake(blob)
       }, seconds)
-    } catch { setRecording(null); setIssue('마이크를 열 수 없습니다. HTTPS 연결과 브라우저 마이크 권한을 확인하세요.') }
+    } catch {
+      if (kind === 'reference') recordingGuide.current = null
+      setRecording(null)
+      setIssue('마이크를 열 수 없습니다. HTTPS 연결과 브라우저 마이크 권한을 확인하세요.')
+    }
   }
 
   function startRecording(build = false) {
     if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
-    void capture('reference', build ? MODEL_RECORD_SECONDS : session.duration, blob => void loadAudio(blob, '마이크 녹음.wav', build))
+    recordingGuide.current = build ? { time: 0, cues: [{ time: 0, section: 'vowels' }] } : null
+    setPromptLine(0)
+    void capture('reference', build ? MAX_INPUT_SECONDS : session.duration, blob => {
+      const cues = recordingGuide.current?.cues
+      recordingGuide.current = null
+      void loadAudio(blob, '마이크 녹음.wav', build, cues)
+    })
+  }
+
+  function movePrompt(line: number) {
+    const guide = recordingGuide.current
+    if (!guide || !stopRecord.current) return
+    const section = line === 0 ? 'vowels' : 'sentences'
+    if (guide.cues.at(-1)?.section !== section) guide.cues.push({ time: guide.time, section })
+    setPromptLine(line)
   }
 
   async function loadSpeech(blob: Blob, name: string) {
@@ -182,7 +206,7 @@ export default function App() {
 
   function buildModel(observation: FormantTarget) {
     run('inverse', '가상 성도 역추정', {
-      target: observation.frequencies, voice: { ...session.voice, f0: observation.f0 },
+      target: observation.frequencies, voice: { ...session.voice, f0: analysis?.f0.value ?? observation.f0 },
     }, result => {
       mutate({ inverse: { ...result, observation } })
       clearReferenceOutput()
@@ -348,7 +372,7 @@ export default function App() {
 
   const transferLab = () => {
     const model = session.consent && !session.demo ? inverse : undefined
-    const referenceF0 = analysis?.f0.value ?? model?.voice.f0
+    const referenceF0 = model?.voice.f0 ?? analysis?.f0.value
     const pitch = Math.max(60, Math.min(600, (referenceF0 ?? DEFAULT_VOICE.f0) * 2 ** (pitchSteps / 12)))
     const referenceVoice = model && { ...model.voice, f0: pitch }
     const inputControls = { enabled: canWork, canStop: !!stopRecord.current, onStop: () => stopRecord.current?.() }
@@ -369,8 +393,10 @@ export default function App() {
           recording: recording?.kind === 'speech' ? recording.seconds : undefined,
           onConsent: consent => { setSpeechConsent(consent); if (!consent) clearSpeech() },
           onFile: file => void loadSpeech(file, file.name),
-          onRecord: () => void capture('speech', 60, blob => void loadSpeech(blob, '내용 마이크 녹음.wav')),
+          onRecord: () => void capture('speech', MAX_INPUT_SECONDS, blob => void loadSpeech(blob, '내용 마이크 녹음.wav')),
         }}
+        promptLine={recording?.kind === 'reference' && recordingGuide.current ? promptLine : undefined}
+        onPromptLine={movePrompt}
         model={model} pitch={pitch} pitchSteps={pitchSteps} enabled={canWork}
         preview={model && modelAudio} spoken={model && spoken} converted={model && speechConsent ? converted : undefined}
         canBuild={canWork && session.consent && !session.demo && observations.length > 0}

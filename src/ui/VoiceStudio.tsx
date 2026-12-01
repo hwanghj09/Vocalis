@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AudioLines, Box, Check, Mic, Square, Trash2, Type, Upload, Volume2 } from 'lucide-react'
+import { AudioLines, Box, Check, ChevronLeft, ChevronRight, Mic, Square, Trash2, Type, Upload, Volume2 } from 'lucide-react'
 import { RATE } from '../engine/analysis'
-import { wav } from '../engine/audio'
+import { MAX_INPUT_SECONDS, wav } from '../engine/audio'
 import type { Inverse } from '../engine/chimera'
 import { MAX_SPEECH_TEXT } from '../engine/speech-text'
 import type { VoiceTransferResult } from '../engine/voice-transfer'
@@ -16,19 +16,18 @@ type Input = {
 type Props = {
   reference: Input; speech: Input; model?: Inverse; pitch: number; pitchSteps: number
   preview?: VoiceClip; spoken?: VoiceClip; converted?: VoiceTransferResult; enabled: boolean; canBuild: boolean
+  promptLine?: number; onPromptLine: (line: number) => void
   models: { id: string; name: string }[]; currentId: string
   onBuild: () => void; onPreview: () => void; onSpeak: (text: string) => void; onConvert: () => void
   onClearSpeech: () => void; onPitch: (steps: number) => void; onSave: () => void; onOpenModel: (id: string) => void
 }
 
-export const MODEL_RECORD_SECONDS = 20
 const SCRIPT = [
   '아—, 에—, 이—, 오—, 우—.',
   '안녕하세요. 오늘은 제 목소리를 만들어 봅니다.',
   '바람이 부는 오후, 따뜻한 차를 마시며 창밖을 바라봅니다.',
   '오늘 하루도 기분 좋은 일만 가득하길 바랍니다.',
 ]
-const SCRIPT_START = [0, 6, 10, 15]
 
 function ClipPlayer({ clip, fileName, autoPlay = false }: { clip: VoiceClip; fileName?: string; autoPlay?: boolean }) {
   const [cursor, setCursor] = useState(0)
@@ -54,7 +53,7 @@ function InputControls({ input, reference = false }: { input: Input; reference?:
         ? <button className={reference ? 'button primary' : 'button'} disabled={unavailable} onClick={input.onRecord}>
           <Mic size={16} />{reference ? '내 목소리 녹음' : '내용 녹음'}</button>
         : <button className="button primary" disabled={!input.canStop} onClick={input.onStop}>
-          <Square size={15} />{label} 녹음 종료 · {fmt(input.recording)}초</button>}
+          <Square size={15} />{reference ? '녹음 끝내기' : `내용 녹음 종료 · ${fmt(input.recording)}초`}</button>}
       <button className="button" disabled={unavailable} onClick={() => file.current?.click()}><Upload size={15} />{label} 파일 선택</button>
     </div>
     {input.clip && input.consent && <ClipPlayer clip={input.clip} />}
@@ -62,11 +61,10 @@ function InputControls({ input, reference = false }: { input: Input; reference?:
 }
 
 export function VoiceStudio(props: Props) {
-  const { reference, speech, model, pitch, pitchSteps, preview, spoken, converted, enabled } = props
+  const { reference, speech, model, pitch, pitchSteps, preview, spoken, converted, enabled, promptLine } = props
   const [mode, setMode] = useState<'text' | 'speech'>('text')
   const [text, setText] = useState('안녕하세요. 제 목소리로 읽어 드릴게요.')
   const [section, setSection] = useState(false)
-  const currentLine = reference.recording === undefined ? -1 : SCRIPT_START.findLastIndex(start => reference.recording! >= start)
   const convertedClip = useMemo(() => converted && ({
     blob: wav(converted.samples, RATE, true), name: '변환된 합성 음성', duration: converted.samples.length / RATE,
   }), [converted])
@@ -85,10 +83,17 @@ export function VoiceStudio(props: Props) {
       <Card title="1. 내 목소리 녹음" detail="대본을 읽으면 발성 모델을 자동으로 만듭니다." action={<Mic size={19} className="orange-text" />}>
         <div className="panel-body">
           <div className="studio-script" aria-label="녹음 대본">
-            <div className="studio-script-heading"><strong>녹음 대본</strong><small>약 {MODEL_RECORD_SECONDS}초</small></div>
-            <p className="small muted">첫 줄은 모음마다 1초씩 길게 발음하세요.</p>
-            {SCRIPT.map((line, index) => <p key={line} className={'script-line' + (currentLine === index ? ' current' : '')}>{line}</p>)}
-            {reference.recording !== undefined && <progress aria-label="녹음 진행 시간" max={MODEL_RECORD_SECONDS} value={reference.recording} />}
+            <div className="studio-script-heading"><strong>녹음 대본</strong>
+              {reference.recording === undefined ? <small>최대 {MAX_INPUT_SECONDS}초</small>
+                : <output role="timer" aria-label="녹음 시간">{fmt(reference.recording)}초</output>}</div>
+            <p className="small muted">첫 줄의 모음은 하나씩 길게 발음하세요. 문장은 편한 속도로 읽고 직접 넘기세요.</p>
+            {SCRIPT.map((line, index) => <p key={line} aria-current={promptLine === index ? 'step' : undefined}
+              className={'script-line' + (promptLine === index ? ' current' : '')}>{line}</p>)}
+            {promptLine !== undefined && <div className="studio-script-nav">
+              <button className="button" disabled={!reference.canStop || promptLine === 0} onClick={() => props.onPromptLine(promptLine - 1)}><ChevronLeft size={15} />이전</button>
+              <small>{promptLine + 1}/{SCRIPT.length}</small>
+              <button className="button" disabled={!reference.canStop || promptLine === SCRIPT.length - 1} onClick={() => props.onPromptLine(promptLine + 1)}>다음 문장<ChevronRight size={15} /></button>
+            </div>}
           </div>
           <InputControls input={reference} reference />
           {props.canBuild && !model && <button className="button" onClick={props.onBuild}><Box size={16} />발성 모델 만들기</button>}

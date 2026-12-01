@@ -4,6 +4,7 @@ import type { ExperimentId, Result, Settings } from './experiments'
 import type { simulate } from './physics'
 import type { VoiceTransferResult } from './voice-transfer'
 import type { FormantTarget } from './formant-target'
+import type { RecordingCue } from './reference-profile'
 
 export type Jobs = {
   analyze: { input: { samples?: Float32Array; duration: number }; output: Analysis }
@@ -11,7 +12,7 @@ export type Jobs = {
   synthesize: { input: { voice: Voice; mode: SynthesisMode; text: string }; output: Synthesis }
   inverse: { input: { target: number[]; voice: Voice }; output: Inverse }
   transferModel: { input: { observations: FormantTarget[]; voice: Voice }; output: Inverse }
-  voiceModel: { input: { samples: Float32Array; duration: number; voice: Voice }; output: { analysis: Analysis; model?: Inverse } }
+  voiceModel: { input: { samples: Float32Array; voice: Voice; cues?: RecordingCue[] }; output: { analysis: Analysis; model?: Inverse } }
   transfer: { input: { speech: Float32Array; voice: Voice }; output: VoiceTransferResult }
   speak: { input: { text: string; voice: Voice }; output: Float32Array<ArrayBuffer> }
   experiment: { input: { id: ExperimentId; voice: Voice; settings: Settings; samples?: Float32Array }; output: Result }
