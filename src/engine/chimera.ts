@@ -1,5 +1,5 @@
 import { mean } from './analysis'
-import type { FormantTarget } from './formant-target'
+import type { FormantGroup, FormantTarget } from './formant-target'
 import { hasHangul, normalizeSpeechText } from './speech-text'
 
 export const CHIMERA_REVISION = '9ce7771455630d616f29a4aa5cf1e152643ddb75'
@@ -16,6 +16,9 @@ export type Tract = {
 type Transfer = { freqs: number[]; db: number[]; formants: number[] }
 type ModelArgs = { model: number; artic: Record<string, number> }
 type FitCandidate = { voice: Voice; formants: number[]; rmse: number }
+type Calibration = { windows: number; vowels: number }
+type ReferenceCandidate = FitCandidate & { score: number; observation: FormantTarget; calibration: Calibration }
+type PeakPattern = { bands: number[]; values: number[]; scales: number[]; penalty: number }
 type Gesture = { t0: number; t1: number; rampIn: number; rampOut: number; strength: number; speed?: number; releaseHold?: number; tag?: number; label?: string; targets: Record<string, number> }
 type Segment = { ipa: string; stress?: number; wordEnd?: boolean }
 type Syllable = { onset: Segment[]; nucleus: Segment; coda: Segment[]; wordEnd: boolean }
@@ -27,10 +30,17 @@ type Catalog = { neutral: Record<string, number>; articKeys: string[]; vowelTarg
 type Telemetry = { time: number; f0: number; lung: number; areas: number[]; rms: number[]; flow: number[]; glottal: number[] }
 export type Synthesis = { samples: Float32Array<ArrayBuffer>; telemetry: Telemetry[]; voice: Voice; tract: Tract; transfer: Transfer; elapsed: number }
 export type SynthesisMode = 'vowel' | 'ipa' | 'song'
-export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget }
+export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration }
 
-const bodyMix = (voice: Voice) => ({ female: voice.body, child: 0 })
+const FIT_BODIES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
+const FIT_JAWS = [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.48, 0.6]
+const FIT_SCALES = [1, 0.5, 0.25, 0.125, 0.0625, 0.03125]
+const OUTLIER_COST = 4
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x))
+const fitBody = (value: number) => Math.round(clamp(value, 0, 1) * 1000) / 1000
+const fitJaw = (value: number) => Math.round(clamp(value, -0.5, 0.6) * 1000) / 1000
+const formantRmse = (predicted: number[], observed: number[]) => Math.sqrt(mean(predicted.map((value, i) => (value - observed[i]) ** 2)))
+const bodyMix = (voice: Voice) => ({ female: voice.body, child: 0 })
 let loading: Promise<Chimera> | undefined
 export function getChimera(url: string) {
   loading ??= (async () => {
@@ -91,6 +101,17 @@ export class Chimera {
     return this.withModel(voice, args => ({
       tract: this.call<Tract>('frame', args), transfer: this.call<Transfer>('transfer', args),
     }))
+  }
+
+  private modelFormants(voice: Voice) {
+    const key = [voice.vowel, voice.body, voice.jaw, voice.nasal].join(':')
+    let peaks = this.fitFormants.get(key)
+    if (!peaks) {
+      peaks = this.withModel(voice, args => this.call<Transfer>('transfer', args).formants)
+      if (this.fitFormants.size >= 4096) this.fitFormants.clear()
+      this.fitFormants.set(key, peaks)
+    }
+    return peaks
   }
 
   private schedule(handle: number, gestures: Gesture[]) {
@@ -223,30 +244,22 @@ export class Chimera {
     const start = performance.now()
     const sampled = new Map<string, FitCandidate | null>()
     const evaluate = (vowel: Vowel, mix: number, opening: number) => {
-      const body = Math.round(clamp(mix, 0, 1) * 1000) / 1000
-      const jaw = Math.round(clamp(opening, -0.5, 0.6) * 1000) / 1000
+      const body = fitBody(mix)
+      const jaw = fitJaw(opening)
       const key = [vowel, body, jaw, source.nasal].join(':')
       const existing = sampled.get(key)
       if (existing !== undefined) return existing
 
       const voice = { ...source, vowel, body, jaw }
-      let peaks = this.fitFormants.get(key)
-      if (!peaks) {
-        peaks = this.withModel(voice, args => this.call<Transfer>('transfer', args).formants)
-        if (this.fitFormants.size >= 4096) this.fitFormants.clear()
-        this.fitFormants.set(key, peaks)
-      }
-      const formants = peaks.slice(0, target.length)
+      const formants = this.modelFormants(voice).slice(0, target.length)
       const candidate = formants.length === target.length && formants.every(Number.isFinite)
-        ? { voice, formants, rmse: Math.sqrt(mean(formants.map((value, i) => (value - target[i]) ** 2))) }
+        ? { voice, formants, rmse: formantRmse(formants, target) }
         : null
       sampled.set(key, candidate)
       return candidate
     }
     const ranked = () => [...sampled.values()].filter(candidate => candidate !== null).sort((a, b) => a.rmse - b.rmse)
-    const separated = (a: Voice, b: Voice) => a.vowel !== b.vowel || Math.abs(a.body - b.body) >= 0.10 || Math.abs(a.jaw - b.jaw) >= 0.14
-
-    for (const vowel of VOWELS) for (const body of [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]) for (const jaw of [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.48, 0.6]) {
+    for (const vowel of VOWELS) for (const body of FIT_BODIES) for (const jaw of FIT_JAWS) {
       evaluate(vowel, body, jaw)
     }
     const coarse = ranked()
@@ -267,7 +280,7 @@ export class Chimera {
     progress?.(0.4)
     for (const [index, seed] of seeds.entries()) {
       let best = seed
-      for (const scale of [1, 0.5, 0.25, 0.125, 0.0625, 0.03125]) {
+      for (const scale of FIT_SCALES) {
         const { body, jaw, vowel } = best.voice
         for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
           const next = evaluate(vowel, body + x * 0.0625 * scale, jaw + y * 0.10 * scale)
@@ -278,13 +291,124 @@ export class Chimera {
     }
 
     const results = ranked()
+    return this.summarizeFit(results[0], results.filter(candidate => candidate.rmse <= results[0].rmse + 100), results.length, start)
+  }
+
+  fitReference(groups: FormantGroup[], source: Voice, progress?: (fraction: number) => void): Inverse | undefined {
+    const start = performance.now()
+    const sampled = new Map<string, ReferenceCandidate | null>()
+    const tolerances = [65, 95, 115, 170]
+    const measured = groups.map(group => {
+      const { frequencies } = group
+      const indices = frequencies.map((_, i) => i)
+      const pattern = (bands: number[], penalty: number): PeakPattern => ({
+        bands, penalty, values: bands.map(index => frequencies[index]),
+        scales: bands.map((index, band) => Math.max(tolerances[band], frequencies[index] * 0.045, group.observation.f0 * 0.3)),
+      })
+      const patterns = [pattern(indices, 0)]
+      if (indices.length > 2 && frequencies[1] < 950) {
+        // A strong source harmonic can add a pole below the first two tract resonances.
+        if (frequencies[0] < 1.25 * group.observation.f0) patterns.push(pattern(indices.slice(1), 0.35))
+        if (frequencies[1] - frequencies[0] < 1.8 * group.observation.f0) patterns.push(pattern(indices.filter(index => index !== 1), 0.35))
+      }
+      return { ...group, patterns }
+    })
+    const weight = groups.reduce((sum, group) => sum + group.weight, 0)
+    const distance = (formants: number[], pattern: PeakPattern) => {
+      if (formants.length < 2) return OUTLIER_COST
+      const error = (i: number) => {
+        if (i >= formants.length) return 4
+        const residual = Math.abs(formants[i] - pattern.values[i]) / pattern.scales[i]
+        return residual < 1 ? residual ** 2 : 2 * residual - 1
+      }
+      const lower = (error(0) + error(1)) / 2 + pattern.penalty
+      if (lower >= OUTLIER_COST) return OUTLIER_COST
+      // Higher peaks constrain the tract as well, but LPC can skip or add a peak.
+      const third = pattern.values.length > 2 ? 0.4 * Math.min(3, error(2)) : 0
+      const fourth = pattern.values.length > 3 ? 0.08 * Math.min(3, error(3)) : 0
+      return lower + third + fourth
+    }
+    const evaluate = (mix: number, opening: number) => {
+      const body = fitBody(mix), jaw = fitJaw(opening)
+      const key = `${body}:${jaw}`
+      const existing = sampled.get(key)
+      if (existing !== undefined) return existing
+      const prototypes = VOWELS.map(vowel => {
+        const voice = { ...source, vowel, body, jaw }
+        return { voice, formants: this.modelFormants(voice) }
+      })
+
+      let score = 0, windows = 0, exemplarCost = Infinity
+      let exemplar: Omit<FitCandidate, 'rmse'> & { observation: FormantTarget } | undefined
+      const vowels = new Set<Vowel>()
+      for (const group of measured) {
+        let bestCost = OUTLIER_COST
+        let match: typeof prototypes[number] | undefined
+        let bands = group.patterns[0].bands
+        for (const prototype of prototypes) {
+          for (const pattern of group.patterns) {
+            const cost = distance(prototype.formants, pattern)
+            if (cost < bestCost) { bestCost = cost; match = prototype; bands = pattern.bands }
+          }
+        }
+        // Bound the influence of windows that match none of the reference vowels.
+        score += group.weight * bestCost
+        if (!match) continue
+        windows += group.windows
+        vowels.add(match.voice.vowel)
+        const cost = bestCost + 0.15 * (4 - bands.length) / group.weight
+        if (cost < exemplarCost) {
+          exemplarCost = cost
+          exemplar = { ...match, observation: { ...group.observation, frequencies: bands.map(index => group.observation.frequencies[index]) } }
+        }
+      }
+
+      let candidate: ReferenceCandidate | null = null
+      if (exemplar && vowels.size >= 2) {
+        const formants = exemplar.formants.slice(0, exemplar.observation.frequencies.length)
+        const frequencies = exemplar.observation.frequencies.slice(0, formants.length)
+        // Across vowels, a large common jaw offset needs stronger acoustic evidence.
+        candidate = { ...exemplar, formants, rmse: formantRmse(formants, frequencies), score: score / weight + 0.15 * jaw ** 2,
+          observation: { ...exemplar.observation, frequencies }, calibration: { windows, vowels: vowels.size } }
+      }
+      sampled.set(key, candidate)
+      return candidate
+    }
+    const ranked = () => [...sampled.values()].filter(candidate => candidate !== null).sort((a, b) => a.score - b.score)
+    for (const body of FIT_BODIES) for (const jaw of FIT_JAWS) evaluate(body, jaw)
+    const coarse = ranked()
+    if (!coarse.length) return undefined
+
+    const seeds: ReferenceCandidate[] = []
+    for (const candidate of coarse) {
+      if (seeds.every(seed => seed.voice.body !== candidate.voice.body)) seeds.push(candidate)
+      if (seeds.length === 4) break
+    }
+    progress?.(0.4)
+    for (const [index, seed] of seeds.entries()) {
+      let best = seed
+      for (const scale of FIT_SCALES) {
+        const { body, jaw } = best.voice
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+          const next = evaluate(body + x * 0.0625 * scale, jaw + y * 0.10 * scale)
+          if (next && next.score < best.score) best = next
+        }
+      }
+      progress?.(0.4 + 0.6 * (index + 1) / seeds.length)
+    }
+    const results = ranked()
     const best = results[0]
+    const nearby = results.filter(candidate => candidate.score <= best.score + 0.35)
+    return { ...this.summarizeFit(best, nearby, results.length, start), observation: best.observation, calibration: best.calibration }
+  }
+
+  private summarizeFit(best: FitCandidate, nearby: FitCandidate[], candidateCount: number, start: number): Inverse {
+    const separated = (a: Voice, b: Voice) => a.vowel !== b.vowel || Math.abs(a.body - b.body) >= 0.10 || Math.abs(a.jaw - b.jaw) >= 0.14
     const tract = this.withModel(best.voice, args => this.call<Tract>('frame', args))
     const alternatives: Inverse['alternatives'] = []
     const displayed: Voice[] = []
     let minLength = tract.length, maxLength = tract.length
-    for (const candidate of results) {
-      if (candidate.rmse > best.rmse + 100) break
+    for (const candidate of nearby) {
       const { body, vowel, jaw } = candidate.voice
       const length = candidate === best ? tract.length
         : this.withModel(candidate.voice, args => this.call<Tract>('frame', args).length)
@@ -296,6 +420,6 @@ export class Chimera {
       }
     }
     return { voice: best.voice, tract, best: { rmse: best.rmse, formants: best.formants, length: tract.length },
-      alternatives, interval: [minLength, maxLength], candidateCount: results.length, elapsed: performance.now() - start }
+      alternatives, interval: [minLength, maxLength], candidateCount, elapsed: performance.now() - start }
   }
 }

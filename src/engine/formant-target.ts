@@ -1,6 +1,11 @@
 import { mean, median, percentile, type Analysis, type Frame } from './analysis'
 
 export type FormantTarget = { frequencies: number[]; f0: number; start: number; end: number; frames: number }
+export type FormantGroup = { frequencies: number[]; observation: FormantTarget; windows: number; weight: number }
+
+export function similarVowels(a: number[], b: number[]) {
+  return Math.abs(Math.log2(a[0] / b[0])) < 0.14 && Math.abs(Math.log2(a[1] / b[1])) < 0.14
+}
 
 export function selectFormantTargets(analysis: Analysis, limit: number, minimumFrames = 3): FormantTarget[] {
   const voiced = analysis.frames.filter(frame => frame.f0 !== null && (frame.hnr ?? 0) >= 5
@@ -40,10 +45,7 @@ export function selectFormantTargets(analysis: Analysis, limit: number, minimumF
       if (i > 1 && percentile(values, 0.9) - percentile(values, 0.1) > Math.max(160, middle * 0.07)) break
       frequencies.push(middle)
     }
-    if (frequencies.length < 2 || selected.some(target =>
-      Math.abs(Math.log2(frequencies[0] / target.frequencies[0])) < 0.14
-      && Math.abs(Math.log2(frequencies[1] / target.frequencies[1])) < 0.14,
-    )) continue
+    if (frequencies.length < 2 || selected.some(target => similarVowels(frequencies, target.frequencies))) continue
     selected.push({ frequencies, f0: median(run.map(frame => frame.f0!)), start, end, frames: run.length })
     if (selected.length >= limit) break
   }

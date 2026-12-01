@@ -145,6 +145,7 @@ meter::-webkit-meter-optimum-value { background: linear-gradient(90deg, #765cc9,
 .studio-script { display: grid; gap: 6px; padding: 12px; border-radius: 10px; border: 1px solid #3f3250; background: #1e1b2a; }
 .studio-script-heading, .studio-text-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .studio-script-heading strong { font-size: 13px; }.studio-script-heading small, .studio-text-label small { color: var(--muted); font: 10px monospace; white-space: nowrap; }
+.studio-script-lines { position: relative; max-height: 180px; overflow-y: auto; scrollbar-color: #6a587b #1e1b2a; }
 .script-line { border-radius: 6px; padding: 5px; line-height: 1.55; color: #ded2e9; font-size: 12px; }.script-line.current { background: #4f332f; color: #ffd0b8; }
 .studio-script output { color: #ffd0b8; font: 12px monospace; }
 .studio-script-nav { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 6px; }

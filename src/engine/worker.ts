@@ -4,8 +4,8 @@ import { getChimera } from './chimera'
 import { experiment } from './experiments'
 import type { Reply, Request } from './jobs'
 import { simulate } from './physics'
-import { referenceProfile } from './reference-profile'
-import { estimateTransferModel, transferVoice } from './voice-transfer'
+import { estimateReferenceModel, referenceProfile } from './reference-profile'
+import { transferVoice } from './voice-transfer'
 import { hasHangul, hasLatin, normalizeSpeechText } from './speech-text'
 
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
@@ -18,12 +18,11 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'physics': return simulate(data.length / 100, data.cells, data.area1, data.area1, data.loss)
         case 'synthesize': return (await getChimera(data.wasm)).synthesize(data.voice, data.mode, data.text)
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
-        case 'transferModel': return estimateTransferModel(await getChimera(data.wasm), data.observations, data.voice, progress)
         case 'transfer': return transferVoice(await getChimera(data.wasm), data.speech, data.voice, progress)
         case 'voiceModel': {
           const analysis = analyze(data.samples, data.samples.length / RATE, fraction => progress(0.62 * fraction))
           const { f0, observations } = referenceProfile(analysis, data.cues)
-          const model = observations.length ? estimateTransferModel(
+          const model = observations.length ? estimateReferenceModel(
             await getChimera(data.wasm), observations, { ...data.voice, f0: f0 ?? observations[0].f0 },
             fraction => progress(0.62 + 0.38 * fraction),
           ) : undefined

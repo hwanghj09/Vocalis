@@ -5,7 +5,7 @@ import {
   Plus, Radio, ShieldCheck, Square, Trash2, Upload, Waves, X,
 } from 'lucide-react'
 import { ANALYSIS_METHOD, DURATIONS, RATE, type Analysis } from '../engine/analysis'
-import { decode, demo, MAX_INPUT_SECONDS, record, wav } from '../engine/audio'
+import { decode, demo, MAX_INPUT_SECONDS, MAX_REFERENCE_SECONDS, record, wav } from '../engine/audio'
 import { DEFAULT_VOICE, SYNTH_RATE, VOWELS, type Synthesis, type Voice } from '../engine/chimera'
 import { DEFAULT_PHYSICS, EXPERIMENTS, type ExperimentId } from '../engine/experiments'
 import { selectFormantTargets, type FormantTarget } from '../engine/formant-target'
@@ -141,14 +141,20 @@ export default function App() {
     if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
     setIssue(''); setNotice(''); setBusy('오디오 디코딩')
     try {
-      const sound = await decode(blob)
-      setCursor(0); setPitchSteps(0); clearReferenceOutput()
+      const sound = await decode(blob, build ? MAX_REFERENCE_SECONDS : MAX_INPUT_SECONDS)
       const duration = build ? MAX_INPUT_SECONDS : session.duration
-      mutate({ samples: sound.samples, original: blob, originalDuration: sound.originalDuration, sourceName: name, duration,
-        name: build && session.demo ? '내 목소리' : session.name, analysis: undefined, inverse: undefined, demo: false })
+      const updatingModel = build && blob === session.original && !!session.inverse
+      const update = { samples: sound.samples, original: blob, originalDuration: sound.originalDuration, sourceName: name,
+        duration, name: build && session.demo ? '내 목소리' : session.name, demo: false }
+      if (!updatingModel) {
+        setCursor(0); setPitchSteps(0); clearReferenceOutput()
+        mutate({ ...update, analysis: undefined, inverse: undefined })
+      }
       if (build) {
         run('voiceModel', '발성 모델 만드는 중', { samples: sound.samples, voice: DEFAULT_VOICE, cues }, result => {
-          mutate({ analysis: result.analysis, inverse: result.model })
+          if (updatingModel && !result.model) { setIssue('모델을 다시 맞추는 데 필요한 안정된 모음을 찾지 못했습니다.'); return }
+          mutate({ ...update, analysis: result.analysis, inverse: result.model })
+          clearReferenceOutput()
         })
       } else run('analyze', '음향 특징 분석', { samples: sound.samples, duration }, result => mutate({ analysis: result }))
     } catch (error) { setBusy(null); showError(error instanceof DOMException ? new Error('오디오를 디코딩할 수 없습니다. 브라우저에서 지원하는 WAV 또는 다른 형식을 사용하세요.') : error) }
@@ -177,7 +183,7 @@ export default function App() {
     if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
     recordingGuide.current = build ? { time: 0, cues: [{ time: 0, section: 'vowels' }] } : null
     setPromptLine(0)
-    void capture('reference', build ? MAX_INPUT_SECONDS : session.duration, blob => {
+    void capture('reference', build ? MAX_REFERENCE_SECONDS : session.duration, blob => {
       const cues = recordingGuide.current?.cues
       recordingGuide.current = null
       void loadAudio(blob, '마이크 녹음.wav', build, cues)
@@ -376,6 +382,9 @@ export default function App() {
     const pitch = Math.max(60, Math.min(600, (referenceF0 ?? DEFAULT_VOICE.f0) * 2 ** (pitchSteps / 12)))
     const referenceVoice = model && { ...model.voice, f0: pitch }
     const inputControls = { enabled: canWork, canStop: !!stopRecord.current, onStop: () => stopRecord.current?.() }
+    const referenceDuration = Math.min(session.originalDuration ?? analysis?.duration ?? 0, MAX_REFERENCE_SECONDS)
+    const canBuild = canWork && session.consent && !session.demo && !!session.original && !model?.calibration
+      && (!analysis || !!model || observations.length > 0 || referenceDuration > analysis.duration + 0.1)
     return <>
       <header className="studio-heading">
         <h1>내 목소리로 <em>말하기</em></h1>
@@ -384,7 +393,7 @@ export default function App() {
       <VoiceStudio
         reference={{
           ...inputControls, consent: session.consent, onConsent: referenceConsent,
-          clip: session.original ? { blob: session.original, name: session.sourceName ?? '기준 음성', duration: analysis?.duration ?? session.originalDuration ?? 0 } : undefined,
+          clip: session.original ? { blob: session.original, name: session.sourceName ?? '기준 음성', duration: referenceDuration } : undefined,
           recording: recording?.kind === 'reference' ? recording.seconds : undefined,
           onFile: file => void loadAudio(file, file.name, true), onRecord: () => startRecording(true),
         }}
@@ -399,17 +408,11 @@ export default function App() {
         onPromptLine={movePrompt}
         model={model} pitch={pitch} pitchSteps={pitchSteps} enabled={canWork}
         preview={model && modelAudio} spoken={model && spoken} converted={model && speechConsent ? converted : undefined}
-        canBuild={canWork && session.consent && !session.demo && observations.length > 0}
+        canBuild={canBuild}
         currentId={session.id} models={stored.filter(item => item.consent && !item.demo && item.inverse)
           .map(item => ({ id: item.id, name: item.name + ' · ' + date(item.updated) }))}
         onBuild={() => {
-          if (!observations.length || !session.consent || session.demo) return
-          run('transferModel', '기준 목소리 역추정', {
-            observations, voice: { ...session.voice, f0: referenceF0 ?? observations[0].f0 },
-          }, result => {
-            mutate({ inverse: result })
-            clearReferenceOutput()
-          })
+          if (canBuild && session.original) void loadAudio(session.original, session.sourceName ?? '기준 음성', true)
         }}
         onPreview={() => {
           if (!referenceVoice) return
@@ -546,13 +549,15 @@ export default function App() {
           {!inverse && target && <p className="small muted">선택된 분석 구간 {fmt(target.start, 2)}–{fmt(target.end, 2)}초 · 포먼트 {target.frequencies.length}개</p>}
           {inverse && <>
             <dl className="data-list">
-              {inverse.observation && <div><dt>선택된 분석 구간</dt><dd>{fmt(inverse.observation.start, 2)}–{fmt(inverse.observation.end, 2)}초 · 포먼트 {inverse.observation.frequencies.length}개</dd></div>}
+              {inverse.observation && <div><dt>{(inverse.calibration?.vowels ?? 0) > 1 ? '대표 분석 구간' : '선택된 분석 구간'}</dt><dd>{fmt(inverse.observation.start, 2)}–{fmt(inverse.observation.end, 2)}초 · 포먼트 {inverse.observation.frequencies.length}개</dd></div>}
               <div><dt>최적 후보</dt><dd>/{inverse.voice.vowel}/ · {fmt(inverse.tract.length, 2)} cm</dd></div>
               <div><dt>전달함수 포먼트 RMSE</dt><dd>{fmt(inverse.best.rmse)} Hz</dd></div>
               <div><dt>근접 후보의 길이 범위</dt><dd>{fmt(inverse.interval[0], 2)}–{fmt(inverse.interval[1], 2)} cm</dd></div>
               <div><dt>유효 후보 평가</dt><dd>{inverse.candidateCount}개 · {fmt(inverse.elapsed, 0)} ms</dd></div></dl>
             <Table rows={inverse.alternatives.map(row => ({ 모음: row.vowel, 혼합_계수: row.body, 턱_cm: row.jaw, 길이_cm: row.length, RMSE_Hz: row.rmse }))} />
-            <p className="small muted">길이 범위는 최적 오차 +100 Hz 이내인 모든 탐색 후보에서 계산합니다. 표에는 서로 다른 모양의 대표 후보를 표시합니다.</p>
+            <p className="small muted">{(inverse.calibration?.vowels ?? 0) > 1
+              ? '길이 범위는 여러 발성과 비슷하게 맞는 후보에서 계산합니다. 표의 RMSE는 각 후보의 대표 발성 구간에서 측정합니다.'
+              : '길이 범위는 최적 오차 +100 Hz 이내인 모든 탐색 후보에서 계산합니다. 표에는 서로 다른 모양의 대표 후보를 표시합니다.'}</p>
             <div className="actions"><button className="button" onClick={() => { mutate({ voice: inverse.voice }); setSynthesis(undefined); navigate('anatomy') }}>모델을 Voice Anatomy에서 열기<ArrowRight size={16} /></button>
               {!session.demo && session.consent && <button className="button" onClick={() => navigate('transfer')}>이 모델로 목소리 변환<ArrowRightLeft size={16} /></button>}</div>
           </>}

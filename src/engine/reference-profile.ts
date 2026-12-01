@@ -1,7 +1,17 @@
-import { median, type Analysis } from './analysis'
-import { selectFormantTargets } from './formant-target'
+import { median, percentile, type Analysis, type Frame } from './analysis'
+import type { Chimera, Voice } from './chimera'
+import { selectFormantTargets, similarVowels, type FormantGroup, type FormantTarget } from './formant-target'
+import { estimateTransferModel } from './voice-transfer'
 
 export type RecordingCue = { time: number; section: 'vowels' | 'sentences' }
+
+function observationsAcrossRecording(analysis: Analysis, frames: Frame[], perWindow: number, minimumFrames: number) {
+  // Sample each part of a take so long held vowels at the start cannot crowd out the rest.
+  const span = Math.max(8, Math.ceil(analysis.duration / 15))
+  const blocks = Array.from({ length: Math.ceil(analysis.duration / span) }, () => [] as Frame[])
+  for (const frame of frames) blocks[Math.min(blocks.length - 1, Math.floor(frame.time / span))].push(frame)
+  return blocks.flatMap(block => selectFormantTargets({ ...analysis, frames: block }, perWindow, minimumFrames))
+}
 
 export function referenceProfile(analysis: Analysis, cues: RecordingCue[] = []) {
   const ranges = cues.map((cue, i) => ({
@@ -13,15 +23,57 @@ export function referenceProfile(analysis: Analysis, cues: RecordingCue[] = []) 
   // A reader can leave the full script visible and read it straight through.
   // Use the entire signal when the first sentence's start wasn't marked.
   const sentences = analysis.frames.filter(frame => inSection(frame.time, 'sentences'))
-  if (!sentences.length) return { f0: analysis.f0.value, observations: selectFormantTargets(analysis, 5, 2) }
+  const wholeTake = () => observationsAcrossRecording(analysis, analysis.frames, 5, 2)
+  if (!sentences.length) return { f0: analysis.f0.value, observations: wholeTake() }
 
   const pitch = sentences.flatMap(frame => (frame.hnr ?? 0) >= 5 ? frame.f0 ?? [] : [])
   const vowels = analysis.frames.filter(frame => inSection(frame.time, 'vowels'))
-  const held = selectFormantTargets({ ...analysis, frames: vowels }, 4, 4)
-  const spoken = selectFormantTargets({ ...analysis, frames: sentences }, 5 - held.length, 2)
+  const held = observationsAcrossRecording(analysis, vowels, 5, 4)
+  const spoken = observationsAcrossRecording(analysis, sentences, 5, 2)
   const observations = [...held, ...spoken]
   return {
     f0: pitch.length >= 12 ? median(pitch) : analysis.f0.value,
-    observations: observations.length ? observations : selectFormantTargets(analysis, 5, 2),
+    observations: observations.length ? observations : wholeTake(),
   }
+}
+
+function groupRepeatedVowels(observations: FormantTarget[]): FormantGroup[] {
+  const runs: FormantTarget[][] = []
+  for (const observation of [...observations].sort((a, b) => b.frames - a.frames)) {
+    const run = runs.find(group => similarVowels(group[0].frequencies, observation.frequencies))
+    if (run) run.push(observation)
+    else runs.push([observation])
+  }
+  return runs.map(run => {
+    const frequencies: number[] = []
+    for (let band = 0; band < 4; band++) {
+      const values = run.flatMap(observation => observation.frequencies[band] ?? [])
+      if (values.length < Math.ceil(run.length * 0.7)) break
+      const center = median(values)
+      if (band >= 2 && (center <= frequencies[band - 1]
+        || percentile(values, 0.9) - percentile(values, 0.1) > Math.max(160, center * 0.07))) break
+      frequencies.push(center)
+    }
+    // Use the median for inference and keep a real window for the 3D example and lab report.
+    const deviation = (target: FormantTarget) => frequencies.reduce((sum, value, i) =>
+      sum + Math.abs(Math.log2(target.frequencies[i] / value)), 0)
+    const examples = run.filter(target => target.frequencies.length >= frequencies.length)
+    const observation = examples.reduce((best, next) => deviation(next) < deviation(best) ? next : best)
+    const support = Math.min(1, Math.sqrt(median(run.map(target => target.frames)) / 5))
+    return { frequencies, observation, windows: run.length, weight: support * (0.7 + 0.1 * Math.min(3, run.length)) }
+  })
+}
+
+export function estimateReferenceModel(engine: Chimera, observations: FormantTarget[], voice: Voice, progress?: (fraction: number) => void) {
+  const groups = groupRepeatedVowels(observations)
+  if (groups.length >= 2) {
+    const fitted = engine.fitReference(groups, voice, fraction => progress?.(0.8 * fraction))
+    if (fitted) {
+      progress?.(1)
+      return fitted
+    }
+  }
+  const examples = [...new Set([...groups.map(group => group.observation), ...observations])].slice(0, 5)
+  const fitted = estimateTransferModel(engine, examples, voice, fraction => progress?.(0.8 + 0.2 * fraction))
+  return { ...fitted, calibration: { windows: 1, vowels: 1 } }
 }

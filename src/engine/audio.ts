@@ -1,6 +1,7 @@
 import { RATE } from './analysis'
 
 export const MAX_INPUT_SECONDS = 60
+export const MAX_REFERENCE_SECONDS = 120
 
 export function resample(samples: Float32Array, rate: number, target = RATE) {
   if (rate === target) return new Float32Array(samples)
@@ -51,13 +52,13 @@ export function wav(samples: Float32Array, rate: number, artificial = false) {
   return new Blob([buffer], { type: 'audio/wav' })
 }
 
-export async function decode(blob: Blob) {
+export async function decode(blob: Blob, maxSeconds = MAX_INPUT_SECONDS) {
   if (blob.size > 64 * 1024 * 1024 || blob.size < 16) throw new Error('16바이트 이상, 64MB 이하의 오디오 파일을 선택하세요.')
   const context = new AudioContext()
   try {
     const buffer = await context.decodeAudioData(await blob.arrayBuffer())
     if (buffer.duration < 0.5) throw new Error('최소 0.5초 분량의 음성이 필요합니다.')
-    const length = Math.min(buffer.length, buffer.sampleRate * MAX_INPUT_SECONDS)
+    const length = Math.min(buffer.length, buffer.sampleRate * maxSeconds)
     const mono = new Float32Array(length)
     for (let c = 0; c < buffer.numberOfChannels; c++) {
       const channel = buffer.getChannelData(c)

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AudioLines, Box, Check, ChevronLeft, ChevronRight, Mic, Square, Trash2, Type, Upload, Volume2 } from 'lucide-react'
 import { RATE } from '../engine/analysis'
-import { MAX_INPUT_SECONDS, wav } from '../engine/audio'
+import { MAX_INPUT_SECONDS, MAX_REFERENCE_SECONDS, wav } from '../engine/audio'
 import type { Inverse } from '../engine/chimera'
 import { MAX_SPEECH_TEXT } from '../engine/speech-text'
 import type { VoiceTransferResult } from '../engine/voice-transfer'
@@ -27,6 +27,13 @@ const SCRIPT = [
   '안녕하세요. 오늘은 제 목소리를 만들어 봅니다.',
   '바람이 부는 오후, 따뜻한 차를 마시며 창밖을 바라봅니다.',
   '오늘 하루도 기분 좋은 일만 가득하길 바랍니다.',
+  '어제는 친구와 작은 빵집에 들러 갓 구운 호두빵을 샀어요.',
+  '푸른 숲을 지나 맑은 계곡물에 두 손을 담가 보았습니다.',
+  '지도를 펴 보니, 우리가 찾던 우체국은 길 건너편에 있었어요.',
+  '주말에 책을 빌리러 갈까요? 저녁엔 새로 생긴 식당에 가고 싶어요.',
+  '굵은 빗방울이 지붕을 두드리자 강아지가 귀를 쫑긋 세웠습니다.',
+  '서두르지 않고 가방에 수건과 물병을 챙겨 천천히 언덕을 올랐어요.',
+  '노을이 진 뒤에는 둥근 달과 반짝이는 별이 하나둘 모습을 드러냈습니다.',
 ]
 
 function ClipPlayer({ clip, fileName, autoPlay = false }: { clip: VoiceClip; fileName?: string; autoPlay?: boolean }) {
@@ -65,6 +72,16 @@ export function VoiceStudio(props: Props) {
   const [mode, setMode] = useState<'text' | 'speech'>('text')
   const [text, setText] = useState('안녕하세요. 제 목소리로 읽어 드릴게요.')
   const [section, setSection] = useState(false)
+  const script = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = script.current
+    const line = list?.querySelector<HTMLElement>('[aria-current="step"]')
+    if (!list || !line) return
+    if (line.offsetTop < list.scrollTop) list.scrollTop = line.offsetTop
+    else if (line.offsetTop + line.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = line.offsetTop + line.offsetHeight - list.clientHeight
+    }
+  }, [promptLine])
   const convertedClip = useMemo(() => converted && ({
     blob: wav(converted.samples, RATE, true), name: '변환된 합성 음성', duration: converted.samples.length / RATE,
   }), [converted])
@@ -84,11 +101,13 @@ export function VoiceStudio(props: Props) {
         <div className="panel-body">
           <div className="studio-script" aria-label="녹음 대본">
             <div className="studio-script-heading"><strong>녹음 대본</strong>
-              {reference.recording === undefined ? <small>최대 {MAX_INPUT_SECONDS}초</small>
+              {reference.recording === undefined ? <small>최대 {MAX_REFERENCE_SECONDS}초</small>
                 : <output role="timer" aria-label="녹음 시간">{fmt(reference.recording)}초</output>}</div>
-            <p className="small muted">첫 줄의 모음은 하나씩 길게 발음하세요. 문장은 편한 속도로 읽고 직접 넘기세요.</p>
-            {SCRIPT.map((line, index) => <p key={line} aria-current={promptLine === index ? 'step' : undefined}
-              className={'script-line' + (promptLine === index ? ' current' : '')}>{line}</p>)}
+            <p className="small muted">조용한 곳에서 첫 줄의 모음은 각각 1–2초씩, 문장은 평소 속도로 읽으세요. 40–90초를 권장합니다.</p>
+            <div className="studio-script-lines" ref={script} role="region" aria-label="대본 문장" tabIndex={0}>
+              {SCRIPT.map((line, index) => <p key={line} aria-current={promptLine === index ? 'step' : undefined}
+                className={'script-line' + (promptLine === index ? ' current' : '')}>{line}</p>)}
+            </div>
             {promptLine !== undefined && <div className="studio-script-nav">
               <button className="button" disabled={!reference.canStop || promptLine === 0} onClick={() => props.onPromptLine(promptLine - 1)}><ChevronLeft size={15} />이전</button>
               <small>{promptLine + 1}/{SCRIPT.length}</small>
@@ -96,7 +115,7 @@ export function VoiceStudio(props: Props) {
             </div>}
           </div>
           <InputControls input={reference} reference />
-          {props.canBuild && !model && <button className="button" onClick={props.onBuild}><Box size={16} />발성 모델 만들기</button>}
+          {props.canBuild && <button className="button" onClick={props.onBuild}><Box size={16} />{model ? '녹음으로 모델 다시 맞추기' : '발성 모델 만들기'}</button>}
           {reference.enabled && reference.consent && reference.clip && !model && !props.canBuild
             && <p className="small warning">안정된 모음을 찾지 못했습니다. 대본의 첫 줄을 천천히 읽어 다시 녹음하세요.</p>}
         </div>
@@ -105,13 +124,14 @@ export function VoiceStudio(props: Props) {
         {model ? <div className="panel-body">
           <div className="studio-model">{section ? <Profile tract={model.tract} /> : <Tract3D tract={model.tract} />}</div>
           <p className="valid-note"><Check size={14} />발성 모델 준비</p>
+          {model.calibration && model.calibration.vowels > 1 && <p className="small muted">모음 {model.calibration.vowels}종 · 안정된 발성 구간 {model.calibration.windows}개 반영</p>}
           <div className="actions">
             <button className="button" disabled={!enabled} onClick={props.onPreview}><Volume2 size={16} />모델 소리 듣기</button>
             <button className="button" onClick={() => setSection(value => !value)}>{section ? '3D 보기' : '측면 단면'}</button>
             <button className="button" disabled={!enabled} onClick={props.onSave}>목소리 저장</button>
           </div>
           {preview && <ClipPlayer clip={preview} autoPlay />}
-          {model.best.rmse > 180 && <p className="small warning">목소리를 더 잘 맞추려면 대본의 모음을 길게 녹음해 보세요.</p>}
+          {model.calibration?.vowels === 1 && <p className="small muted">다른 모음도 또렷하게 발음하면 여러 구간으로 목소리를 맞출 수 있습니다.</p>}
         </div> : <div className="studio-model-empty" aria-hidden="true"><Box size={42} /></div>}
       </Card>
       <Card title="3. 음성 만들기" detail="텍스트나 다른 녹음을 내 발성 모델로 재생합니다." action={<AudioLines size={19} className="teal-text" />}>
@@ -131,7 +151,7 @@ export function VoiceStudio(props: Props) {
             <button className="button primary full" disabled={!model || !enabled || !text.trim()} onClick={() => props.onSpeak(text)}><Volume2 size={17} />텍스트 음성 만들기</button>
           </> : <>
             <InputControls input={speech} />
-            <p className="small muted">최대 60초까지 원래 말과 쉼을 유지하며 음높이와 공명 특성을 바꿉니다.</p>
+            <p className="small muted">최대 {MAX_INPUT_SECONDS}초까지 원래 말과 쉼을 유지하며 음높이와 공명 특성을 바꿉니다.</p>
             {speech.clip && <button className="button danger" disabled={!enabled} onClick={props.onClearSpeech}><Trash2 size={15} />내용 음성 지우기</button>}
             <button className="button primary full" disabled={!model || !enabled || !speech.clip || !speech.consent} onClick={props.onConvert}><AudioLines size={17} />기준 목소리로 변환</button>
           </>}
