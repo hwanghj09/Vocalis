@@ -14,7 +14,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'analyze': return analyze(data.samples ?? demo(), data.duration, progress)
         case 'physics': return simulate(data.length / 100, data.cells, data.area1, data.area1, data.loss)
         case 'synthesize': return (await getChimera(data.wasm)).synthesize(data.voice, data.mode, data.text)
-        case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice)
+        case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
         case 'experiment': {
           const engine = ['D', 'E', 'G'].includes(data.id) ? await getChimera(data.wasm) : undefined
           return experiment(data.id, data.voice, data.settings, engine, data.samples, progress)

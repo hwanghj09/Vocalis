@@ -1,4 +1,8 @@
+import { estimateFormants, hasHarmonicStructure } from './formants'
+import { estimatePitch, pitchSignal } from './pitch'
+
 export const RATE = 16000
+export const ANALYSIS_METHOD = 'correlation-burg-v2'
 export const DURATIONS = [5, 10, 20, 40, 60]
 const FFT_SIZE = 1024
 const WINDOW = 640
@@ -17,6 +21,7 @@ export function percentile(values: number[], fraction: number) {
 export type Reading = { value: number | null; support: number; interval?: [number, number] }
 export type Frame = { time: number; intensity: number; f0: number | null; formants: number[]; hnr: number | null }
 export type Analysis = {
+  method?: typeof ANALYSIS_METHOD
   rate: number; duration: number; elapsed: number; speech: number; voiced: number; clipping: number
   noiseFloor: number; snr: number | null; activityRate: number; rms: number; warnings: string[]
   f0: Reading; formants: Reading[]; hnr: Reading; jitter: Reading; shimmer: Reading; tilt: Reading
@@ -50,65 +55,6 @@ export function powerSpectrum(samples: ArrayLike<number>, size = FFT_SIZE, windo
     }
   }
   return real.slice(0, size / 2).map((r, i) => (r * r + imag[i] ** 2) * (4 / samples.length ** 2))
-}
-
-function pitch(frame: Float32Array) {
-  const limit = Math.floor(RATE / 65)
-  const difference = new Float64Array(limit + 1)
-  const width = frame.length - limit
-  let sum = 0
-  for (let lag = 1; lag <= limit; lag++) {
-    let error = 0
-    for (let i = 0; i < width; i++) error += (frame[i] - frame[i + lag]) ** 2
-    sum += error
-    difference[lag] = sum > 0 ? error * lag / sum : 1
-  }
-  let lag = Math.floor(RATE / 500)
-  while (lag < limit && difference[lag] > 0.19) lag++
-  while (lag < limit && difference[lag + 1] < difference[lag]) lag++
-  if (lag === limit || difference[lag] > 0.19) return null
-  const left = difference[lag - 1], right = difference[lag + 1], center = difference[lag]
-  const offset = (left - right) / (2 * (left + right - 2 * center) || 1)
-  return { frequency: RATE / (lag + Math.max(-0.5, Math.min(0.5, offset))), hnr: Math.min(45, db((1 - center) / Math.max(center, 1e-6))) }
-}
-
-function lpcFormants(frame: Float32Array, f0: number) {
-  const order = 18
-  const emphasized = frame.map((sample, i) => (sample - 0.96 * (frame[i - 1] ?? sample)) * (0.54 - 0.46 * Math.cos(2 * Math.PI * i / (frame.length - 1))))
-  const corr = Array.from({ length: order + 1 }, (_, lag) => {
-    let result = 0
-    for (let i = lag; i < emphasized.length; i++) result += emphasized[i] * emphasized[i - lag]
-    return result
-  })
-  let residual = corr[0] * 1.0001
-  let coefficients = [1, ...Array<number>(order).fill(0)]
-  for (let i = 1; i <= order && residual > 1e-10; i++) {
-    let error = corr[i]
-    for (let j = 1; j < i; j++) error += coefficients[j] * corr[i - j]
-    const reflection = -error / residual
-    if (Math.abs(reflection) >= 1) break
-    const previous = coefficients
-    coefficients = previous.map((a, j) => j === i ? reflection : j > 0 && j < i ? a + reflection * previous[i - j] : a)
-    residual *= 1 - reflection ** 2
-  }
-  // Peaks need finite bandwidth and prominence to reduce harmonic false positives.
-  const response = Array.from({ length: 228 }, (_, k) => {
-    const omega = 2 * Math.PI * (160 + k * 20) / RATE
-    let real = 1, imag = 0
-    for (let j = 1; j <= order; j++) {
-      real += coefficients[j] * Math.cos(omega * j)
-      imag += coefficients[j] * Math.sin(omega * j)
-    }
-    return -db(real ** 2 + imag ** 2)
-  })
-  const peaks: number[] = []
-  for (let i = 4; i < response.length - 5 && peaks.length < 4; i++) {
-    if (response[i] <= response[i - 1] || response[i] < response[i + 1]) continue
-    const freq = 160 + i * 20
-    const prominence = response[i] - Math.max(Math.min(...response.slice(i - 5, i)), Math.min(...response.slice(i + 1, i + 6)))
-    if (freq > Math.max(200, f0 * 1.26) && prominence > 0.6 && freq - (peaks.at(-1) ?? 0) > 190) peaks.push(freq)
-  }
-  return peaks
 }
 
 function reading(values: number[], total: number): Reading {
@@ -160,7 +106,7 @@ function perturbation(samples: Float32Array, frames: Frame[]) {
 export function analyze(input: Float32Array, duration = 20, progress?: (fraction: number) => void): Analysis {
   const began = performance.now()
   const length = Math.min(input.length, Math.round(duration * RATE))
-  if (length < RATE / 2 || !input.subarray(0, length).every(Number.isFinite)) throw new Error('0.5초 이상의 유효한 음성이 필요합니다.')
+  if (!Number.isFinite(length) || length < RATE / 2 || !input.subarray(0, length).every(Number.isFinite)) throw new Error('0.5초 이상의 유효한 음성이 필요합니다.')
   const original = input.subarray(0, length)
   const dc = original.reduce((sum, sample) => sum + sample, 0) / length
   const centered = original.map(sample => sample - dc)
@@ -172,18 +118,21 @@ export function analyze(input: Float32Array, duration = 20, progress?: (fraction
   })
   const noiseFloor = percentile(windows, 0.1)
   const loud = percentile(windows, 0.9)
-  const threshold = Math.max(-54, Math.min(noiseFloor + 8, loud - 14))
+  const threshold = Math.max(-72, Math.min(noiseFloor + 8, loud - 14))
   const scale = Math.min(24, 0.18 / Math.max(0.001, Math.sqrt(power)))
   const samples = centered.map(sample => sample * scale)
+  const filtered = pitchSignal(samples)
   const frames: Frame[] = []
+  const formantFrames: number[] = []
   const bands: number[][] = []
   const spectrum = new Float64Array(FFT_SIZE / 2)
   const segments: Analysis['segments'] = []
   let active = 0
   let voiced = 0
   for (const [i, intensity] of windows.entries()) {
-    const time = i * HOP / RATE
-    const frame = samples.subarray(i * HOP, i * HOP + WINDOW)
+    const start = i * HOP
+    const time = start / RATE
+    const frame = samples.subarray(start, start + WINDOW)
     const isActive = intensity > threshold
     if (isActive) {
       active++
@@ -191,16 +140,26 @@ export function analyze(input: Float32Array, duration = 20, progress?: (fraction
       if (last && time - last.end < 0.12) last.end = time + HOP / RATE
       else segments.push({ start: time, end: time + HOP / RATE })
     }
-    const estimate = isActive ? pitch(frame) : null
+    const estimate = isActive ? estimatePitch(filtered.subarray(start / 2, (start + WINDOW) / 2), frame) : null
     if (estimate) voiced++
-    frames.push({ time, intensity, f0: estimate?.frequency ?? null, hnr: estimate?.hnr ?? null, formants: estimate && i % 2 === 0 ? lpcFormants(frame, estimate.frequency) : [] })
+    frames.push({ time: time + WINDOW / (2 * RATE), intensity, f0: estimate?.frequency ?? null, hnr: estimate?.hnr ?? null, formants: [] })
     const bins = powerSpectrum(frame)
+    if (estimate && i % 2 === 0 && hasHarmonicStructure(bins, RATE / FFT_SIZE, estimate.frequency)) formantFrames.push(i)
     bins.forEach((value, j) => { spectrum[j] += value })
     // Keep at most about 500 display columns and 96 bands below 6 kHz.
     if (i % Math.ceil(windows.length / 500) === 0) {
       bands.push(Array.from({ length: 96 }, (_, j) => db(Math.max(...bins.subarray(j * 4, j * 4 + 4)))))
     }
-    if (i % 35 === 0) progress?.(i / windows.length)
+    if (i % 35 === 0) progress?.(0.6 * i / windows.length)
+  }
+  for (const [index, i] of formantFrames.entries()) {
+    const frame = frames[i]
+    const f0 = frame.f0!
+    const stable = [frames[i - 1]?.f0, frames[i + 1]?.f0].every(neighbor =>
+      neighbor != null && Math.abs(neighbor / f0 - 1) < 0.012,
+    )
+    frame.formants = estimateFormants(samples, i * HOP, WINDOW, RATE, f0, stable)
+    if (index % 25 === 0) progress?.(0.6 + 0.4 * index / formantFrames.length)
   }
   const f0 = reading(frames.flatMap(frame => frame.f0 ?? []), frames.length)
   const f = f0.value ?? 0
@@ -237,7 +196,7 @@ export function analyze(input: Float32Array, duration = 20, progress?: (fraction
   ]
   progress?.(1)
   return {
-    rate: RATE, duration: length / RATE, elapsed: performance.now() - began, speech, voiced: voiced / frames.length, clipping,
+    method: ANALYSIS_METHOD, rate: RATE, duration: length / RATE, elapsed: performance.now() - began, speech, voiced: voiced / frames.length, clipping,
     noiseFloor, snr, activityRate: segments.length / (length / RATE), rms: level, warnings, f0, formants,
     hnr: reading(frames.flatMap(frame => frame.hnr ?? []), frames.length), ...perturbation(samples, frames),
     tilt, frames, bands, spectrum: spectrumDb, harmonics, waveform, segments,

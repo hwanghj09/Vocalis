@@ -1,4 +1,5 @@
 import { mean } from './analysis'
+import type { FormantTarget } from './formant-target'
 
 export const CHIMERA_REVISION = '9ce7771455630d616f29a4aa5cf1e152643ddb75'
 export const SYNTH_RATE = 48000
@@ -12,6 +13,8 @@ export type Tract = {
   glottis: Point; grid: { mid: Point; area: number; s: number; region: number }[]
 }
 type Transfer = { freqs: number[]; db: number[]; formants: number[] }
+type ModelArgs = { model: number; artic: Record<string, number> }
+type FitCandidate = { voice: Voice; formants: number[]; rmse: number }
 type Gesture = { t0: number; t1: number; rampIn: number; rampOut: number; strength: number; speed?: number; releaseHold?: number; tag?: number; targets: Record<string, number> }
 type Fn = (...values: number[]) => number
 type EngineExports = Record<string, Fn> & { memory: WebAssembly.Memory }
@@ -19,7 +22,7 @@ type Catalog = { neutral: Record<string, number>; articKeys: string[]; vowelTarg
 type Telemetry = { time: number; f0: number; lung: number; areas: number[]; rms: number[]; flow: number[]; glottal: number[] }
 export type Synthesis = { samples: Float32Array<ArrayBuffer>; telemetry: Telemetry[]; voice: Voice; tract: Tract; transfer: Transfer; elapsed: number }
 export type SynthesisMode = 'vowel' | 'ipa' | 'song'
-export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number }
+export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget }
 
 const bodyMix = (voice: Voice) => ({ female: voice.body, child: 0 })
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x))
@@ -39,6 +42,7 @@ export class Chimera {
   private catalog: Catalog
   private encoder = new TextEncoder()
   private decoder = new TextDecoder()
+  private fitFormants = new Map<string, number[]>()
 
   constructor(instance: WebAssembly.Instance) {
     this.exports = instance.exports as unknown as EngineExports
@@ -71,12 +75,16 @@ export class Chimera {
     return settings
   }
 
-  geometry(voice: Voice) {
+  private withModel<T>(voice: Voice, read: (args: ModelArgs) => T) {
     const { model } = this.call<{ model: number }>('model', { sampleRate: SYNTH_RATE, body: bodyMix(voice) })
-    try {
-      const args = { model, artic: this.articulation(voice) }
-      return { tract: this.call<Tract>('frame', args), transfer: this.call<Transfer>('transfer', args) }
-    } finally { this.call('dropModel', { model }) }
+    try { return read({ model, artic: this.articulation(voice) }) }
+    finally { this.call('dropModel', { model }) }
+  }
+
+  geometry(voice: Voice) {
+    return this.withModel(voice, args => ({
+      tract: this.call<Tract>('frame', args), transfer: this.call<Transfer>('transfer', args),
+    }))
   }
 
   private schedule(handle: number, gestures: Gesture[]) {
@@ -156,24 +164,86 @@ export class Chimera {
     return { samples: out, telemetry, voice, tract, transfer, elapsed: performance.now() - start }
   }
 
-  fit(target: number[], source: Voice): Inverse {
-    if (target.length < 2 || !target.every(x => Number.isFinite(x) && x > 0)) throw new Error('신뢰할 수 있는 포먼트가 두 개 이상 필요합니다.')
-    const start = performance.now()
-    const results = []
-    for (const vowel of VOWELS) for (const body of [0, 0.25, 0.5, 0.75, 1]) for (const jaw of [-0.18, 0, 0.18]) {
-      const voice = { ...source, vowel, body, jaw }
-      const { tract, transfer } = this.geometry(voice)
-      const formants = transfer.formants.slice(0, target.length)
-      if (formants.length !== target.length) continue
-      const rmse = Math.sqrt(mean(formants.map((value, i) => (value - target[i]) ** 2)))
-      results.push({ voice, formants, rmse, length: tract.length })
+  fit(target: number[], source: Voice, progress?: (fraction: number) => void): Inverse {
+    if (target.length < 2 || target.length > 5 || !target.every((x, i) => Number.isFinite(x) && x > (target[i - 1] ?? 0))) {
+      throw new Error('주파수 순서대로 나열된 포먼트가 두 개 이상 필요합니다.')
     }
-    results.sort((a, b) => a.rmse - b.rmse)
+    const start = performance.now()
+    const sampled = new Map<string, FitCandidate | null>()
+    const evaluate = (vowel: Vowel, mix: number, opening: number) => {
+      const body = Math.round(clamp(mix, 0, 1) * 1000) / 1000
+      const jaw = Math.round(clamp(opening, -0.5, 0.6) * 1000) / 1000
+      const key = [vowel, body, jaw, source.nasal].join(':')
+      const existing = sampled.get(key)
+      if (existing !== undefined) return existing
+
+      const voice = { ...source, vowel, body, jaw }
+      let peaks = this.fitFormants.get(key)
+      if (!peaks) {
+        peaks = this.withModel(voice, args => this.call<Transfer>('transfer', args).formants)
+        if (this.fitFormants.size >= 4096) this.fitFormants.clear()
+        this.fitFormants.set(key, peaks)
+      }
+      const formants = peaks.slice(0, target.length)
+      const candidate = formants.length === target.length && formants.every(Number.isFinite)
+        ? { voice, formants, rmse: Math.sqrt(mean(formants.map((value, i) => (value - target[i]) ** 2))) }
+        : null
+      sampled.set(key, candidate)
+      return candidate
+    }
+    const ranked = () => [...sampled.values()].filter(candidate => candidate !== null).sort((a, b) => a.rmse - b.rmse)
+    const separated = (a: Voice, b: Voice) => a.vowel !== b.vowel || Math.abs(a.body - b.body) >= 0.10 || Math.abs(a.jaw - b.jaw) >= 0.14
+
+    for (const vowel of VOWELS) for (const body of [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]) for (const jaw of [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.48, 0.6]) {
+      evaluate(vowel, body, jaw)
+    }
+    const coarse = ranked()
+    if (!coarse.length) throw new Error('일치하는 모델 후보가 없습니다.')
+
+    // A change of body size can change the airway discretization. Refine
+    // multiple starting body sizes for plausible vowels to cross those breaks.
+    const seeds = VOWELS.flatMap(vowel => {
+      const starts: FitCandidate[] = []
+      for (const candidate of coarse) {
+        if (candidate.voice.vowel !== vowel) continue
+        if (starts.length && candidate.rmse > coarse[0].rmse + 100) break
+        if (starts.every(seed => seed.voice.body !== candidate.voice.body)) starts.push(candidate)
+        if (starts.length === 3) break
+      }
+      return starts
+    })
+    progress?.(0.4)
+    for (const [index, seed] of seeds.entries()) {
+      let best = seed
+      for (const scale of [1, 0.5, 0.25, 0.125, 0.0625, 0.03125]) {
+        const { body, jaw, vowel } = best.voice
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+          const next = evaluate(vowel, body + x * 0.0625 * scale, jaw + y * 0.10 * scale)
+          if (next && next.rmse < best.rmse) best = next
+        }
+      }
+      progress?.(0.4 + 0.55 * (index + 1) / seeds.length)
+    }
+
+    const results = ranked()
     const best = results[0]
-    if (!best) throw new Error('일치하는 모델 후보가 없습니다.')
-    const near = results.filter(x => x.rmse <= best.rmse + 100)
-    return { voice: best.voice, tract: this.geometry(best.voice).tract, best, alternatives: near.slice(0, 10).map(x => ({
-      body: x.voice.body, vowel: x.voice.vowel, jaw: x.voice.jaw, length: x.length, rmse: x.rmse,
-    })), interval: [Math.min(...near.map(x => x.length)), Math.max(...near.map(x => x.length))], candidateCount: results.length, elapsed: performance.now() - start }
+    const tract = this.withModel(best.voice, args => this.call<Tract>('frame', args))
+    const alternatives: Inverse['alternatives'] = []
+    const displayed: Voice[] = []
+    let minLength = tract.length, maxLength = tract.length
+    for (const candidate of results) {
+      if (candidate.rmse > best.rmse + 100) break
+      const { body, vowel, jaw } = candidate.voice
+      const length = candidate === best ? tract.length
+        : this.withModel(candidate.voice, args => this.call<Tract>('frame', args).length)
+      minLength = Math.min(minLength, length)
+      maxLength = Math.max(maxLength, length)
+      if (alternatives.length < 10 && displayed.every(voice => separated(voice, candidate.voice))) {
+        displayed.push(candidate.voice)
+        alternatives.push({ body, vowel, jaw, length, rmse: candidate.rmse })
+      }
+    }
+    return { voice: best.voice, tract, best: { rmse: best.rmse, formants: best.formants, length: tract.length },
+      alternatives, interval: [minLength, maxLength], candidateCount: results.length, elapsed: performance.now() - start }
   }
 }

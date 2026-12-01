@@ -1,0 +1,47 @@
+import { mean, median, percentile, type Analysis, type Frame } from './analysis'
+
+export type FormantTarget = { frequencies: number[]; f0: number; start: number; end: number; frames: number }
+
+export function selectFormantTarget(analysis: Analysis): FormantTarget | undefined {
+  const voiced = analysis.frames.filter(frame => frame.f0 !== null && (frame.hnr ?? 0) >= 5
+    && frame.formants.length >= 2 && frame.formants[1] > frame.formants[0])
+  let best: Frame[] = []
+  let bestScore = -Infinity
+
+  // Frames are 40 ms apart for formants. Keep a single similar run; averaging
+  // unrelated vowels can produce a formant vector that never occurred.
+  for (const [index, seed] of voiced.entries()) {
+    const run = [seed]
+    for (let i = index + 1; i < voiced.length && run.length < 10; i++) {
+      const next = voiced[i]
+      if (next.time - run.at(-1)!.time > 0.081) break
+      const f1Jump = Math.abs(next.formants[0] - seed.formants[0])
+      const f2Jump = Math.abs(next.formants[1] - seed.formants[1])
+      if (f1Jump > Math.max(60, seed.formants[0] * 0.10)
+        || f2Jump > Math.max(110, seed.formants[1] * 0.08)) break
+      run.push(next)
+    }
+    if (run.length < 3) continue
+    const hnr = mean(run.map(frame => frame.hnr!))
+    const score = run.length + Math.min(30, hnr) / 30
+    if (score > bestScore) { best = run; bestScore = score }
+  }
+  if (!best.length) return undefined
+
+  const frequencies: number[] = []
+  for (let i = 0; i < 4; i++) {
+    const values = best.flatMap(frame => frame.formants[i] ?? [])
+    if (values.length < Math.ceil(best.length * 0.7)) break
+    const middle = median(values)
+    if (i > 0 && middle <= frequencies[i - 1]) break
+    if (i > 1 && percentile(values, 0.9) - percentile(values, 0.1) > Math.max(160, middle * 0.07)) break
+    frequencies.push(middle)
+  }
+  return {
+    frequencies,
+    f0: median(best.map(frame => frame.f0!)),
+    start: Math.max(0, best[0].time - 0.02),
+    end: Math.min(analysis.duration, best.at(-1)!.time + 0.02),
+    frames: best.length,
+  }
+}

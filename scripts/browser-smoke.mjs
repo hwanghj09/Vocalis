@@ -26,6 +26,11 @@ try {
   assert.match(await page.locator('.metric').first().innerText(), /1\d\d\.\d Hz/)
   if (process.env.VOCALIS_SCREENSHOT) await page.screenshot({ path: process.env.VOCALIS_SCREENSHOT, fullPage: true })
 
+  await nav('Analysis Lab')
+  await button('역추정 실행').click()
+  await page.getByText('선택된 분석 구간', { exact: true }).waitFor()
+  await page.getByText('전달함수 포먼트 RMSE').waitFor()
+
   await nav('Audio Lab')
   assert.equal(await button('파일 선택').isDisabled(), true)
   await page.getByRole('checkbox').check()
@@ -41,6 +46,9 @@ try {
   await button('음성 재생').click()
   await button('일시정지').waitFor()
   await button('일시정지').click()
+
+  await nav('Analysis Lab')
+  assert.equal(await button('역추정 실행').isDisabled(), true)
 
   await nav('Physics Lab')
   await button('정상파 계산').click()
@@ -89,7 +97,7 @@ try {
   await page.getByText('마이크 녹음.wav', { exact: true }).first().waitFor()
   await page.getByText(/1\.\d s · 16 kHz · MONO/).waitFor()
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: input, playback, physics, WASM/3D, export, recovery, deletion, mobile.')
+  console.log('Browser smoke passed: input, playback, inverse fitting, physics, WASM/3D, export, recovery, deletion, mobile.')
 } finally {
   await browser?.close()
   server.kill()

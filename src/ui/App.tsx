@@ -4,10 +4,11 @@ import {
   Check, CircleAlert, ClipboardList, FlaskConical, FolderOpen, LayoutDashboard, Menu, Mic,
   Plus, Radio, ShieldCheck, Square, Trash2, Upload, Waves, X,
 } from 'lucide-react'
-import { DURATIONS, RATE, type Analysis } from '../engine/analysis'
+import { ANALYSIS_METHOD, DURATIONS, RATE, type Analysis } from '../engine/analysis'
 import { decode, demo, record, wav } from '../engine/audio'
 import { DEFAULT_VOICE, SYNTH_RATE, VOWELS, type Synthesis, type Voice } from '../engine/chimera'
 import { DEFAULT_PHYSICS, EXPERIMENTS, type ExperimentId } from '../engine/experiments'
+import { selectFormantTarget } from '../engine/formant-target'
 import type { Jobs, Reply } from '../engine/jobs'
 import { oscillator, reflection, simulate } from '../engine/physics'
 import { csv, deleteSession, download, listSessions, saveSession, sessionReport, type Session } from '../engine/sessions'
@@ -60,6 +61,8 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null)
   const current = NAV.find(item => item.id === view)!
   const { analysis, inverse } = session
+  const improvedAnalysis = analysis?.method === ANALYSIS_METHOD
+  const target = useMemo(() => analysis && selectFormantTarget(analysis), [analysis])
   const inputBlob = useMemo(() => session.original ?? (session.demo ? wav(demo(session.duration), RATE, true) : undefined), [session.original, session.demo, session.duration])
   const syntheticBlob = useMemo(() => synthesis && wav(synthesis.samples, SYNTH_RATE, true), [synthesis])
   const reflectionValues = reflection(session.settings.area1, session.settings.area2)
@@ -188,7 +191,7 @@ export default function App() {
 
   const metrics = [
     { name: '기본 진동수', acronym: 'F0', value: analysis?.f0.value, unit: 'Hz', icon: Activity, color: 'orange', help: '유성 구간 중앙값' },
-    { name: '첫 번째 포먼트', acronym: 'F1', value: analysis?.formants[0].value, unit: 'Hz', icon: Radio, color: 'violet', help: 'LPC 공명 피크' },
+    { name: '첫 번째 포먼트', acronym: 'F1', value: analysis?.formants[0].value, unit: 'Hz', icon: Radio, color: 'violet', help: 'LPC 공명 추정' },
     { name: '유성 구간', acronym: 'VOICED', value: analysis ? 100 * analysis.voiced : null, unit: '%', icon: AudioWaveform, color: 'teal', help: '전체 분석 프레임 대비' },
     { name: '배음 대 잡음비', acronym: 'HNR', value: analysis?.hnr.value, unit: 'dB', icon: Waves, color: 'peach', help: '주기성 기반 추정' },
   ]
@@ -210,8 +213,6 @@ export default function App() {
   const result = session.results.findLast(item => item.id === experiment)
   const currentTract = synthesis?.tract ?? inverse?.tract
   const telemetry = synthesis?.telemetry[Math.min(synthesis.telemetry.length - 1, Math.floor(syntheticCursor / 0.02))]
-  const target = analysis?.formants.slice(0, 3).flatMap(m => m.support >= 0.12 ? m.value ?? [] : []) ?? []
-
   const dashboard = () => <>
     <section className="hero">
       <div className="hero-copy"><span className="eyebrow"><span className="dot" />VOCAL ACOUSTICS WORKSPACE</span><h1>목소리의 물리를<br /><em>눈으로 보다.</em></h1>
@@ -298,7 +299,7 @@ export default function App() {
           <label className="field"><span>합성 모드</span><select value={session.synthesisMode} onChange={e => mutate({ synthesisMode: e.target.value as Session['synthesisMode'] })}><option value="vowel">지속 모음</option><option value="ipa">IPA 음절·구절</option><option value="song">음표 가창 시연</option></select></label>
           {session.synthesisMode === 'ipa' ? <label className="field"><span>IPA 문자열</span><input value={session.phonemes} maxLength={70} onChange={e => mutate({ phonemes: e.target.value })} placeholder="ma mi mu" /></label>
             : <div className="button-group" aria-label="모음">{VOWELS.map((vowel, i) => <button aria-pressed={session.voice.vowel === vowel} className="button" key={vowel} onClick={() => updateVoice({ vowel })}>{VOWEL_NAMES[i]} /{vowel}/</button>)}</div>}
-          <Slider label="기본 진동수" min={65} max={420} step={1} value={session.voice.f0} unit="Hz" onChange={f0 => updateVoice({ f0 })} />
+          <Slider label="기본 진동수" min={60} max={600} step={1} value={session.voice.f0} unit="Hz" onChange={f0 => updateVoice({ f0 })} />
           <Slider label="성도 템플릿 혼합" min={0} max={1} step={0.01} value={session.voice.body} unit="" onChange={body => updateVoice({ body })} />
           <Slider label="턱 개방 보정" min={-0.5} max={0.6} step={0.01} value={session.voice.jaw} unit="cm" onChange={jaw => updateVoice({ jaw })} />
           <Slider label="비강 개구" min={0} max={1.2} step={0.01} value={session.voice.nasal} unit="cm²" onChange={nasal => updateVoice({ nasal })} />
@@ -372,8 +373,8 @@ export default function App() {
     {metricCards()}
     {analysis ? <>
       <div className="split equal">
-        <Card title="기본 진동수와 억양" detail="YIN · 유성 프레임별 F0"><Plot label="기본 진동수 궤적" xUnit="s" yUnit="Hz" series={[{ color: COLORS[0], points: analysis.frames.map(f => [f.time, f.f0]) }]} /></Card>
-        <Card title="포먼트 추정" detail="LPC · F1–F4 · 유성 프레임"><Plot label="시간에 따른 포먼트" xUnit="s" yUnit="Hz" series={COLORS.map((color, i) => ({ color, dots: true, points: analysis.frames.map(f => [f.time, f.formants[i] ?? null]) }))} />
+        <Card title="기본 진동수와 억양" detail={(improvedAnalysis ? '정규화 자기상관' : 'YIN') + ' · 유성 프레임별 F0'}><Plot label="기본 진동수 궤적" xUnit="s" yUnit="Hz" series={[{ color: COLORS[0], points: analysis.frames.map(f => [f.time, f.f0]) }]} /></Card>
+        <Card title="포먼트 추정" detail={(improvedAnalysis ? 'Burg LPC' : 'LPC') + ' · F1–F4 · 유성 프레임'}><Plot label="시간에 따른 포먼트" xUnit="s" yUnit="Hz" series={COLORS.map((color, i) => ({ color, dots: true, points: analysis.frames.map(f => [f.time, f.formants[i] ?? null]) }))} />
           <div className="legend">{COLORS.map((color, i) => <span key={color}><i style={{ backgroundColor: color }} /> F{i + 1}</span>)}</div></Card>
         <Card title="주파수 스펙트럼" detail="정규화된 프레임의 평균 FFT"><Plot label="전체 주파수 스펙트럼" xUnit="Hz" yUnit="dB" series={[{ color: COLORS[1], points: analysis.spectrum.map((level, i) => [i * RATE / 1024, level]) }]} /></Card>
         <Card title="강도와 리듬" detail="프레임 RMS · 활성 구간 기준"><Plot label="시간에 따른 상대 강도" xUnit="s" yUnit="dB" series={[{ color: COLORS[2], points: analysis.frames.map(f => [f.time, f.intensity]) }]} />
@@ -389,19 +390,22 @@ export default function App() {
         </Card>
         <Card title="배음 분석" detail="대표 F0의 정수배 주변 스펙트럼 레벨"><Plot label="배음 레벨" xUnit="Hz" yUnit="dB" series={[{ color: COLORS[0], dots: true, points: analysis.harmonics.map(h => [h.frequency, h.level]) }]} /></Card>
       </div>
-      <Card title="발성 모델 역추정" detail="CHIMERA 전달함수와 LPC 포먼트의 제한된 후보 탐색"
-        action={<button className="button primary" disabled={!canWork || target.length < 2} onClick={() => run('inverse', '가상 성도 역추정', {
-          target, voice: { ...session.voice, f0: analysis.f0.value ?? session.voice.f0 },
-        }, result => mutate({ inverse: result }))}><Activity size={16} />역추정 실행</button>}>
+      <Card title="발성 모델 역추정" detail="안정 유성 구간의 포먼트를 CHIMERA 성도 모델에 적합"
+        action={<button className="button primary" disabled={!canWork || !target} onClick={() => target && run('inverse', '가상 성도 역추정', {
+          target: target.frequencies, voice: { ...session.voice, f0: target.f0 },
+        }, result => mutate({ inverse: { ...result, observation: target } }))}><Activity size={16} />역추정 실행</button>}>
         <div className="panel-body">
-          {target.length < 2 && <p className="warning small">추정에 사용할 포먼트가 두 개 이상 필요합니다.</p>}
-          {!inverse ? <p className="small muted">지원 프레임이 충분한 F1–F3을 사용해 모음, 턱 개방, 성도 템플릿의 조합을 탐색합니다.</p> : <>
-            <dl className="data-list"><div><dt>최적 후보</dt><dd>/{inverse.voice.vowel}/ · {fmt(inverse.tract.length, 2)} cm</dd></div>
+          {!target && <p className="warning small">안정된 포먼트가 두 개 이상 필요합니다. 한 모음을 길게 발음한 녹음을 사용하세요.</p>}
+          {!inverse && target && <p className="small muted">선택된 분석 구간 {fmt(target.start, 2)}–{fmt(target.end, 2)}초 · 포먼트 {target.frequencies.length}개</p>}
+          {inverse && <>
+            <dl className="data-list">
+              {inverse.observation && <div><dt>선택된 분석 구간</dt><dd>{fmt(inverse.observation.start, 2)}–{fmt(inverse.observation.end, 2)}초 · 포먼트 {inverse.observation.frequencies.length}개</dd></div>}
+              <div><dt>최적 후보</dt><dd>/{inverse.voice.vowel}/ · {fmt(inverse.tract.length, 2)} cm</dd></div>
               <div><dt>전달함수 포먼트 RMSE</dt><dd>{fmt(inverse.best.rmse)} Hz</dd></div>
               <div><dt>근접 후보의 길이 범위</dt><dd>{fmt(inverse.interval[0], 2)}–{fmt(inverse.interval[1], 2)} cm</dd></div>
               <div><dt>유효 후보 평가</dt><dd>{inverse.candidateCount}개 · {fmt(inverse.elapsed, 0)} ms</dd></div></dl>
             <Table rows={inverse.alternatives.map(row => ({ 모음: row.vowel, 혼합_계수: row.body, 턱_cm: row.jaw, 길이_cm: row.length, RMSE_Hz: row.rmse }))} />
-            <p className="small muted">근접 후보는 최적 오차 +100 Hz 이내입니다. 주어진 격자와 고정된 손실 조건에서 탐색한 가상 모델입니다.</p>
+            <p className="small muted">길이 범위는 최적 오차 +100 Hz 이내인 모든 탐색 후보에서 계산합니다. 표에는 서로 다른 모양의 대표 후보를 표시합니다.</p>
             <button className="button" onClick={() => { mutate({ voice: inverse.voice }); setSynthesis(undefined); navigate('anatomy') }}>모델을 Voice Anatomy에서 열기<ArrowRight size={16} /></button>
           </>}
         </div>
@@ -458,12 +462,13 @@ export default function App() {
       '## 세션', '- 이름 ' + session.name, '- 입력 ' + sourceLabel, '- 음성 사용 동의 ' + (session.consent ? '확인' : '개인 음성 미사용 또는 미확인'),
       '- 소프트웨어 ' + data.version, '- CHIMERA ' + data.chimeraRevision, '- 난수 시드 ' + data.seed, '- 실행 환경 ' + data.userAgent, '',
       '## 방법', '- 16 kHz 모노, DC 제거, 활동 구간 검출, 40 ms 분석창 / 20 ms 홉',
-      '- YIN 기본 진동수와 LPC 포먼트. 표본 지원율과 10–90백분위를 함께 보고',
+      ...(analysis ? ['- ' + (improvedAnalysis ? '정규화 자기상관 F0와 Burg LPC 포먼트' : 'YIN F0와 LPC 포먼트') + '. 표본 지원율과 10–90백분위를 함께 보고'] : []),
       '- 균일관 정상파 fₙ = (2n−1)c/(4L), 단면 경계 R = (A₁−A₂)/(A₁+A₂)',
       '- CHIMERA FDTD 성도 합성과 전달함수 공명. 후보 모델의 유효 길이와 포먼트 오차를 보고', '',
       '## 관측 결과', ...metrics.map(metric => '- ' + metric.name + ' ' + fmt(metric.value) + ' ' + metric.unit),
       ...(analysis?.warnings.map(text => '- ' + text) ?? []),
-      ...(inverse ? ['', '## 역추정', '- 최적 모델 /' + inverse.voice.vowel + '/, ' + fmt(inverse.tract.length, 2) + ' cm, 포먼트 RMSE ' + fmt(inverse.best.rmse) + ' Hz'] : []),
+      ...(inverse ? ['', '## 역추정', '- 최적 모델 /' + inverse.voice.vowel + '/, ' + fmt(inverse.tract.length, 2) + ' cm, 포먼트 RMSE ' + fmt(inverse.best.rmse) + ' Hz',
+        ...(inverse.observation ? ['- 분석 구간 ' + fmt(inverse.observation.start, 2) + '–' + fmt(inverse.observation.end, 2) + '초'] : [])] : []),
       '', '## 반복 실험', ...session.results.flatMap(r => {
         const columns = [...new Set(r.rows.flatMap(Object.keys))]
         return ['', '### ' + r.id + '. ' + EXPERIMENTS.find(e => e.id === r.id)!.name, r.notes, '', '- 실행 ' + date(r.time), '- 조건 `' + JSON.stringify(r.conditions) + '`', '',
@@ -491,7 +496,7 @@ export default function App() {
       </Card>
     </div>
     <Card title="연구 방법 및 한계" detail="관측 지표와 모델 가정">
-      <div className="panel-body report-body"><h3>음향 분석</h3><p>16 kHz 모노 신호에 DC 제거와 활동 검출을 수행합니다. 40 ms 창, 20 ms 홉으로 FFT와 STFT를 구하고, YIN으로 F0, LPC로 포먼트를 추정합니다.</p>
+      <div className="panel-body report-body"><h3>음향 분석</h3><p>16 kHz 모노 신호에서 DC 성분을 제거하고 활동 구간을 검출합니다. 40 ms 창과 20 ms 홉으로 FFT와 STFT를 구합니다. {analysis && !improvedAnalysis ? '이 세션은 YIN으로 F0, LPC로 포먼트를 추정했습니다.' : '정규화 자기상관으로 F0, Burg LPC로 포먼트를 추정합니다.'}</p>
         <h3>물리 모델</h3><p>CHIMERA의 성문 음원과 성도 FDTD가 실험 음성을 계산합니다. 교육용 균일관은 fₙ = (2n−1)c/(4L), R = (A₁−A₂)/(A₁+A₂)로 수치 해를 검증합니다.</p>
         <h3>측정 및 비유일성</h3><p>LPC 포먼트는 혼합된 모음과 배음에 영향을 받습니다. 서로 다른 성도 후보가 같은 공명 범위를 설명할 수 있으므로 오차와 후보 범위를 함께 봅니다.</p>
         {analysis && <><h3>기본 진동수 관측 그래프</h3><Plot label="보고서 기본 진동수" xUnit="s" yUnit="Hz" series={[{ color: COLORS[0], points: analysis.frames.map(f => [f.time, f.f0]) }]} /></>}

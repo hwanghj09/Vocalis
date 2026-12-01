@@ -1,6 +1,7 @@
-import { analyze, DURATIONS, mean, RATE, spectralDistance } from './analysis'
+import { ANALYSIS_METHOD, analyze, DURATIONS, mean, RATE, spectralDistance } from './analysis'
 import { demo, resample } from './audio'
 import { type Chimera, DEFAULT_VOICE, type Voice, SYNTH_RATE, VOWELS } from './chimera'
+import { selectFormantTarget } from './formant-target'
 import { fitTube, reflectionExperiment, simulate } from './physics'
 
 export const EXPERIMENTS = [
@@ -25,6 +26,7 @@ export function experiment(
   const length = settings.length / 100
   const synth = (v: Voice) => resample(engine!.synthesize(v).samples, SYNTH_RATE, RATE)
   const conditions: Result['conditions'] = { voice, settings, sampleRateHz: RATE, seed: 2026, input: audio ? 'session' : 'synthetic-demo' }
+  if (['A', 'E', 'G'].includes(id)) conditions.analysisMethod = ANALYSIS_METHOD
   let rows: Result['rows'] = []
   let notes = ''
   report(0.04)
@@ -71,11 +73,22 @@ export function experiment(
     conditions.referenceVoice = cleanVoice
     conditions.referenceLengthCm = reference.tract.length
     const clean = synth(cleanVoice)
-    const ideal = reference.transfer.formants.slice(0, 3)
+    const ideal = reference.transfer.formants.slice(0, 4)
     const tube = fitTube(simulate(length, settings.cells, 4).measured.filter((f): f is number => f !== null))
     conditions.tubeLengthErrorCm = Math.abs(tube.length - length) * 100
-    const ground = engine!.fit(ideal, cleanVoice)
-    rows.push({ condition: 'transfer function', noise: 0, body_error: Math.abs(cleanVoice.body - ground.voice.body), length_error_cm: Math.abs(reference.tract.length - ground.tract.length), formant_RMSE_Hz: ground.best.rmse, alternatives: ground.alternatives.length, fitted_vowel: ground.voice.vowel })
+    const measure = (condition: string, noise: number, target: number[]): Result['rows'][number] => {
+      const fit = target.length >= 2 ? engine!.fit(target, cleanVoice) : null
+      return {
+        condition, noise, formants_used: target.length,
+        body_error: fit ? Math.abs(cleanVoice.body - fit.voice.body) : null,
+        length_error_cm: fit ? Math.abs(reference.tract.length - fit.tract.length) : null,
+        formant_RMSE_Hz: fit?.best.rmse ?? null,
+        reference_RMSE_Hz: fit ? Math.sqrt(mean(fit.best.formants.map((value, j) => (value - ideal[j]) ** 2))) : null,
+        alternatives: fit?.alternatives.length ?? null,
+        fitted_vowel: fit?.voice.vowel ?? null,
+      }
+    }
+    rows.push(measure('transfer function', 0, ideal))
     rows.push(...[0, 0.001, 0.006].map((noise, i) => {
       report((i + 1) / 4)
       let seed = 2026
@@ -83,13 +96,10 @@ export function experiment(
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
         return value + noise * (seed / 2 ** 31 - 1)
       })
-      const a = analyze(input, 2)
-      const target = a.formants.slice(0, 3).flatMap(m => m.support >= 0.12 ? m.value ?? [] : [])
-      if (target.length < 2) return { condition: 'synthesized WAV + noise', noise, body_error: null, length_error_cm: null, formant_RMSE_Hz: null, alternatives: null, fitted_vowel: null }
-      const fit = engine!.fit(target, cleanVoice)
-      return { condition: 'synthesized WAV + noise', noise, body_error: Math.abs(cleanVoice.body - fit.voice.body), length_error_cm: Math.abs(reference.tract.length - fit.tract.length), formant_RMSE_Hz: fit.best.rmse, alternatives: fit.alternatives.length, fitted_vowel: fit.voice.vowel }
+      const target = selectFormantTarget(analyze(input, 2))
+      return measure('synthesized WAV + noise', noise, target?.frequencies.slice(0, ideal.length) ?? [])
     }))
-    notes = '고정 격자 탐색의 오차와 근접 후보 수입니다. LPC 측정 오차와 역추정 오차가 함께 반영됩니다.'
+    notes = 'Formant RMSE는 목표 관측값과의 차이이고 Reference RMSE는 알려진 전달함수와의 차이입니다. 음성에서는 안정 구간의 포먼트를 사용합니다.'
   } else if (id === 'F') {
     rows = [24, 48, 96, 128].flatMap(cells => [0.65, 0.9].map(courant => {
       report((cells / 128) * 0.85)
@@ -101,17 +111,22 @@ export function experiment(
   } else {
     if (!audio) throw new Error('Audio Lab에서 동의한 음성의 파일 또는 녹음을 먼저 불러오세요.')
     const a = analyze(audio)
-    const target = a.formants.slice(0, 3).flatMap(m => m.support >= 0.12 ? m.value ?? [] : [])
-    const fit = engine!.fit(target, { ...voice, f0: a.f0.value ?? voice.f0 })
+    const target = selectFormantTarget(a)
+    if (!target) throw new Error('포먼트가 안정된 유성 구간이 필요합니다. 한 모음을 길게 발음한 녹음을 사용하세요.')
+    const fit = engine!.fit(target.frequencies, { ...voice, f0: target.f0 })
     const b = analyze(synth(fit.voice), 2)
+    const modelTarget = selectFormantTarget(b)
+    const pairs = [
+      { metric: 'F0', observed: target.f0, model: modelTarget?.f0 ?? b.f0.value },
+      ...target.frequencies.map((value, i) => ({ metric: 'F' + (i + 1), observed: value, model: modelTarget?.frequencies[i] ?? null })),
+    ]
     rows = [
-      { metric: 'F0', observed: a.f0.value, model: b.f0.value, absolute_error: a.f0.value && b.f0.value ? Math.abs(a.f0.value - b.f0.value) : null },
-      ...a.formants.map((m, i) => ({ metric: 'F' + (i + 1), observed: m.value, model: b.formants[i].value, absolute_error: m.value && b.formants[i].value ? Math.abs(m.value - b.formants[i].value!) : null })),
+      ...pairs.map(pair => ({ ...pair, absolute_error: pair.model === null ? null : Math.abs(pair.observed - pair.model) })),
       { metric: 'Spectral distance (dB)', observed: null, model: null, absolute_error: spectralDistance(a.spectrum, b.spectrum) },
       { metric: 'Voiced coverage (%)', observed: a.voiced * 100, model: b.voiced * 100, absolute_error: null },
     ]
-    conditions.fit = fit
-    notes = '자연 발화에서 혼합된 여러 음소의 중앙값을 지속 모음과 비교합니다. 모델의 설명 오차와 음소 다양성이 함께 반영됩니다.'
+    conditions.fit = { ...fit, observation: target }
+    notes = 'F0와 포먼트는 입력과 합성 각각의 안정 유성 구간에서 비교합니다. 스펙트럼 거리와 유성 커버리지는 전체 분석 구간을 기준으로 계산합니다.'
   }
   report(1)
   return { id, time: new Date().toISOString(), conditions, rows, notes, elapsed: performance.now() - start }
