@@ -34,8 +34,15 @@ jobs:
       - run: python -m pip install -r research/requirements.txt
       - run: python -m pytest research
       - run: npm run build
-      - run: npx --no-install playwright-core install --with-deps chromium
-      - run: npm run test:browser
+      - name: Run browser smoke tests
+        run: |
+          vocalis_browser="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$vocalis_browser" ]; then
+            export CHROMIUM_PATH="$vocalis_browser"
+          else
+            npx --no-install playwright-core install --with-deps --only-shell chromium
+          fi
+          npm run test:browser
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
