@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.chimera/
+public/engine/
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.sqlite3
+*.sqlite3-*
