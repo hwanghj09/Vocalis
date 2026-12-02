@@ -1,6 +1,9 @@
-import { median, percentile, type Analysis, type Frame } from './analysis'
-import type { Chimera, Voice } from './chimera'
+import { median, percentile, RATE, type Analysis, type Frame } from './analysis'
+import { resample } from './audio'
+import { SYNTH_RATE, VOWELS, type Chimera, type Voice } from './chimera'
 import { selectFormantTargets, similarVowels, type FormantGroup, type FormantTarget } from './formant-target'
+import { estimatePitch, pitchSignal } from './pitch'
+import { correctionCurve, harmonicEnvelope, measureVowelEnvelopes, medianEnvelope, type TimbreProfile } from './timbre'
 import { estimateTransferModel } from './voice-transfer'
 
 export type RecordingCue = { time: number; section: 'vowels' | 'sentences' }
@@ -76,4 +79,23 @@ export function estimateReferenceModel(engine: Chimera, observations: FormantTar
   const examples = [...new Set([...groups.map(group => group.observation), ...observations])].slice(0, 5)
   const fitted = estimateTransferModel(engine, examples, voice, fraction => progress?.(0.8 + 0.2 * fraction))
   return { ...fitted, calibration: { windows: 1, vowels: 1 } }
+}
+
+export function calibrateTimbre(engine: Chimera, samples: Float32Array, analysis: Analysis, observations: FormantTarget[], voice: Voice,
+  progress?: (fraction: number) => void): TimbreProfile {
+  const templates = VOWELS.map(vowel => ({ vowel, formants: engine.geometry({ ...voice, vowel }).transfer.formants }))
+  const measured = measureVowelEnvelopes(samples, analysis, observations, templates)
+  return measured.flatMap((entry, index) => {
+    const raw = engine.synthesize({ ...voice, vowel: entry.vowel }, 'vowel', '', 0.74).samples
+    const baseline = resample(raw, SYNTH_RATE)
+    const filtered = pitchSignal(baseline)
+    const envelopes = [0.28, 0.36, 0.44, 0.52].flatMap(time => {
+      const start = Math.round((time - 0.02) * RATE)
+      const estimate = estimatePitch(filtered.subarray(start / 2, start / 2 + 320), baseline.subarray(start, start + 640))
+      const envelope = harmonicEnvelope(baseline, RATE, time, estimate?.frequency ?? voice.f0)
+      return envelope ? [envelope] : []
+    })
+    progress?.((index + 1) / measured.length)
+    return envelopes.length ? [{ ...entry, correctionDb: correctionCurve(entry.envelopeDb, medianEnvelope(envelopes)) }] : []
+  })
 }

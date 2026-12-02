@@ -392,7 +392,8 @@ export default function App() {
     const referenceVoice = model && { ...model.voice, f0: pitch }
     const inputControls = { enabled: canWork, canStop: !!stopRecord.current, onStop: () => stopRecord.current?.() }
     const referenceDuration = Math.min(session.originalDuration ?? analysis?.duration ?? 0, MAX_REFERENCE_SECONDS)
-    const canBuild = canWork && session.consent && !session.demo && !!session.original && (!model?.calibration || session.noiseReduced === undefined)
+    const canBuild = canWork && session.consent && !session.demo && !!session.original &&
+      (!model?.calibration || !model.timbre || session.noiseReduced === undefined)
       && (!analysis || !!model || observations.length > 0 || referenceDuration > analysis.duration + 0.1)
     return <>
       <header className="studio-heading">
@@ -425,20 +426,21 @@ export default function App() {
         }}
         onPreview={() => {
           if (!referenceVoice) return
-          run('synthesize', '기준 모델 합성', { voice: referenceVoice, mode: 'vowel', text: '' }, result => {
+          run('synthesize', '기준 모델 합성', { voice: referenceVoice, mode: 'vowel', text: '', timbre: model?.timbre }, result => {
             setModelAudio({ blob: wav(result.samples, SYNTH_RATE, true), name: '기준 모델 합성음', duration: result.samples.length / SYNTH_RATE })
           })
         }}
         onSpeak={text => {
           if (!referenceVoice) return
           setSpoken(undefined)
-          run('speak', '텍스트 음성 만드는 중', { text, voice: referenceVoice }, samples => {
+          run('speak', '텍스트 음성 만드는 중', { text, voice: referenceVoice, timbre: model?.timbre }, samples => {
             setSpoken({ blob: wav(samples, SYNTH_RATE, true), name: '텍스트 합성 음성', duration: samples.length / SYNTH_RATE })
           })
         }}
         onConvert={() => {
           if (!referenceVoice || !speech || !speechConsent) return
-          run('transfer', '내용 음성에 기준 모델 적용', { speech: speech.samples, voice: referenceVoice, noiseReduced: !!speech.clip.cleaned }, setConverted)
+          run('transfer', '내용 음성에 기준 모델 적용', { speech: speech.samples, voice: referenceVoice,
+            noiseReduced: !!speech.clip.cleaned, timbre: model?.timbre }, setConverted)
         }}
         onPitch={steps => { setPitchSteps(steps); clearReferenceOutput() }}
         onSave={() => void persist('이 브라우저에 목소리를 저장했습니다.')}

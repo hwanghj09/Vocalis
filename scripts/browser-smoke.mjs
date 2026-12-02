@@ -172,6 +172,8 @@ try {
   assert.match(await currentLine.innerText(), /^안녕하세요/)
   await button('녹음 끝내기').click()
   await page.getByText('발성 모델 준비', { exact: true }).waitFor()
+  const learnedTimbre = page.getByText(/녹음 음색 반영 · 모음 [1-5]종/)
+  await learnedTimbre.waitFor()
   const referencePlayer = page.locator('section').filter({ has: page.getByRole('heading', { name: '1. 내 목소리 녹음', exact: true }) })
   assert.ok(Number(await referencePlayer.getByRole('slider', { name: '재생 위치' }).getAttribute('max')) >= 21)
   await page.getByRole('img', { name: '드래그하여 회전하는 CHIMERA 성도 단면 3D 모델' }).waitFor()
@@ -225,6 +227,7 @@ try {
   await button('새 목소리').click()
   await voices.selectOption(savedVoice)
   await page.getByText('발성 모델 준비', { exact: true }).waitFor()
+  await learnedTimbre.waitFor()
 
   await button('새 목소리').click()
   await page.getByRole('checkbox', { name: /이 목소리로 발성 모델/ }).check()
@@ -254,7 +257,7 @@ try {
   assert.equal(cleanupWave.length, noisyReference.length)
   assert.ok(prefixPower(cleanupWave, 6000) < 0.25 * prefixPower(noisyReference, 6000))
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: self-paced and long recording, noise reduction with original comparison and WAV export, 3D model, speech, pitch, conversion, recovery, and mobile.')
+  console.log('Browser smoke passed: self-paced and long recording, noise reduction and WAV export, saved timbre calibration, 3D model, speech, pitch, conversion, recovery, and mobile.')
 } finally {
   await browser?.close()
   server.kill()

@@ -1,6 +1,7 @@
 import { mean } from './analysis'
 import type { FormantGroup, FormantTarget } from './formant-target'
 import { hasHangul, normalizeSpeechText } from './speech-text'
+import { applySpeechTimbre, type TimedPhone, type TimbreProfile } from './timbre'
 
 export const CHIMERA_REVISION = '9ce7771455630d616f29a4aa5cf1e152643ddb75'
 export const SYNTH_RATE = 48000
@@ -23,14 +24,14 @@ type Gesture = { t0: number; t1: number; rampIn: number; rampOut: number; streng
 type Segment = { ipa: string; stress?: number; wordEnd?: boolean }
 type Syllable = { onset: Segment[]; nucleus: Segment; coda: Segment[]; wordEnd: boolean }
 type Phrase = { segments: Segment[]; intonation?: 'statement' | 'question'; pause?: number }
-type SpeechPlan = { end: number; gestures: Gesture[]; segments: { ipa: string; kind: string }[] }
+type SpeechPlan = { end: number; gestures: Gesture[]; segments: TimedPhone[] }
 type Fn = (...values: number[]) => number
 type EngineExports = Record<string, Fn> & { memory: WebAssembly.Memory }
 type Catalog = { neutral: Record<string, number>; articKeys: string[]; vowelTargets: Record<string, Record<string, { artic: Record<string, number> }>> }
 type Telemetry = { time: number; f0: number; lung: number; areas: number[]; rms: number[]; flow: number[]; glottal: number[] }
 export type Synthesis = { samples: Float32Array<ArrayBuffer>; telemetry: Telemetry[]; voice: Voice; tract: Tract; transfer: Transfer; elapsed: number }
 export type SynthesisMode = 'vowel' | 'ipa' | 'song'
-export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration }
+export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration; timbre?: TimbreProfile }
 
 const FIT_BODIES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
 const FIT_JAWS = [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.48, 0.6]
@@ -137,7 +138,7 @@ export class Chimera {
     return { time: header[10], f0: header[3], lung: header[5], areas: Array.from(view.subarray(0, cells)), rms: Array.from(view.subarray(cells, 2 * cells)), flow: Array.from(view.subarray(2 * cells, 3 * cells)), glottal: Array.from(view.subarray(3 * cells)) }
   }
 
-  speak(voice: Voice, text: string, dictionary = '', progress?: (fraction: number) => void) {
+  speak(voice: Voice, text: string, dictionary = '', progress?: (fraction: number) => void, timbre?: TimbreProfile) {
     const normalized = normalizeSpeechText(text)
     if (dictionary && !this.dictionaryLoaded) {
       this.call('g2pLoad', { text: dictionary })
@@ -157,7 +158,9 @@ export class Chimera {
         gesture.targets.jaw = clamp(gesture.targets.jaw + voice.jaw * 0.65, 0.12, 3)
       }
     }
-    return this.render(voice, 'ipa', '', 2, { plan, progress }).samples
+    const samples = this.render(voice, 'ipa', '', 2, { plan,
+      progress: timbre?.length ? fraction => progress?.(0.84 * fraction) : progress }).samples
+    return timbre?.length ? applySpeechTimbre(samples, SYNTH_RATE, plan.segments, timbre, fraction => progress?.(0.84 + 0.16 * fraction)) : samples
   }
 
   private koreanPhrases(text: string): Phrase[] {

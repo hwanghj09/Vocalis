@@ -142,7 +142,8 @@ export function VoiceStudio(props: Props) {
         {model ? <div className="panel-body">
           <div className="studio-model">{section ? <Profile tract={model.tract} /> : <Tract3D tract={model.tract} />}</div>
           <p className="valid-note"><Check size={14} />발성 모델 준비</p>
-          {model.calibration && model.calibration.vowels > 1 && <p className="small muted">모음 {model.calibration.vowels}종 · 안정된 발성 구간 {model.calibration.windows}개 반영</p>}
+          {model.timbre?.length ? <p className="small muted">녹음 음색 반영 · 모음 {model.timbre.length}종</p>
+            : model.calibration && model.calibration.vowels > 1 && <p className="small muted">모음 {model.calibration.vowels}종 · 안정된 발성 구간 {model.calibration.windows}개 반영</p>}
           <div className="actions">
             <button className="button" disabled={!enabled} onClick={props.onPreview}><Volume2 size={16} />모델 소리 듣기</button>
             <button className="button" onClick={() => setSection(value => !value)}>{section ? '3D 보기' : '측면 단면'}</button>

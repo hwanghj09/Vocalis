@@ -1,15 +1,11 @@
 import { analyze, median, RATE, type Frame } from './analysis'
 import { type Chimera, DEFAULT_VOICE, type Inverse, type Voice, VOWELS } from './chimera'
-import { transform } from './fft'
 import { selectFormantTargets, type FormantTarget } from './formant-target'
 import { preserveBriefUnvoicedSounds, shiftVoicedPitch, voicedRegions, type VoicedRegion } from './pitch-shift'
+import { clamp, envelopeFftSize, shapeVoicedSpectrum } from './spectral-envelope'
+import { bandCorrection, correctionCurve, measureVowelEnvelopes, sharedTimbreCorrection, type TimbreProfile } from './timbre'
 
-const SIZE = 1024
-const HOP = SIZE / 4
-const TAU = 2 * Math.PI
-const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
-const window = Float64Array.from({ length: SIZE }, (_, i) => Math.sqrt(0.5 - 0.5 * Math.cos(TAU * (i + 0.5) / SIZE)))
-const FADE = Math.round(RATE * 0.018)
+const SIZE = envelopeFftSize(RATE)
 
 export type VoiceTransferResult = {
   samples: Float32Array<ArrayBuffer>; sourceF0: number; targetF0: number; pitchRatio: number
@@ -62,13 +58,21 @@ function sampledResponse(transfer: Transfer) {
   })
 }
 
-function vowelResponses(engine: Chimera, source: Voice, target: Voice): Response[] {
-  return VOWELS.map(vowel => {
-    const from = engine.geometry({ ...source, vowel }).transfer
+function vowelResponses(engine: Chimera, source: Voice, target: Voice, input: Float32Array, analysis: ReturnType<typeof analyze>,
+  observations: FormantTarget[], timbre?: TimbreProfile): Response[] {
+  const templates = VOWELS.map(vowel => ({ vowel, response: engine.geometry({ ...source, vowel }).transfer }))
+  const measuredSource = timbre?.length
+    ? measureVowelEnvelopes(input, analysis, observations, templates.map(({ vowel, response }) => ({ vowel, formants: response.formants }))) : []
+  const shared = timbre && sharedTimbreCorrection(timbre)
+  return templates.map(({ vowel, response: from }) => {
     const to = engine.geometry({ ...target, vowel }).transfer
     const sourceDb = sampledResponse(from)
     const difference = sampledResponse(to).map((db, i) => db - sourceDb[i])
     const baseline = median(Array.from(difference.subarray(26, 257)))
+    const targetVowel = timbre?.find(entry => entry.vowel === vowel)
+    const sourceVowel = measuredSource.find(entry => entry.vowel === vowel)
+    const measuredRatio = targetVowel && sourceVowel ? correctionCurve(targetVowel.envelopeDb, sourceVowel.envelopeDb) : undefined
+    const measuredWeight = targetVowel && sourceVowel ? Math.min(0.92, 0.70 + 0.08 * Math.min(targetVowel.windows, sourceVowel.windows)) : 0
     // Smooth the ratio so the model corrects the envelope across harmonics
     // without imposing narrow notches or amplifying numerical nulls.
     const gainDb = difference.map((_, bin) => {
@@ -81,7 +85,10 @@ function vowelResponses(engine: Chimera, source: Voice, target: Voice): Response
         total += difference[j] * kernel
         weight += kernel
       }
-      return reveal * clamp(total / weight - baseline, -12, 12)
+      const physical = clamp(total / weight - baseline, -12, 12)
+      if (measuredRatio) return reveal * ((1 - measuredWeight) * physical + measuredWeight * bandCorrection(measuredRatio, hz))
+      const residual = targetVowel ? 0.75 * bandCorrection(targetVowel.correctionDb, hz) : shared ? 0.45 * bandCorrection(shared, hz) : 0
+      return reveal * clamp(physical + residual, -14, 14)
     })
     return { formants: from.formants, gainDb }
   })
@@ -107,59 +114,8 @@ function nearbyFormants(frames: Frame[], region: VoicedRegion, center: number) {
   return []
 }
 
-function applyEnvelope(
-  input: Float32Array, frames: Frame[], regions: VoicedRegion[], responses: Response[], progress: (fraction: number) => void,
-) {
-  const accum = new Float64Array(input.length)
-  const coverage = new Float64Array(input.length)
-  const real = new Float64Array(SIZE)
-  const imag = new Float64Array(SIZE)
-  let regionIndex = 0
-  for (let start = HOP - SIZE; start < input.length; start += HOP) {
-    const center = start + SIZE / 2
-    while (regionIndex < regions.length && center >= regions[regionIndex].end) regionIndex++
-    const region = regions[regionIndex]
-    const voiced = region && center >= region.start
-    let level = 1
-    if (voiced) {
-      const weights = weightsFor(responses, nearbyFormants(frames, region, center))
-      for (let i = 0; i < SIZE; i++) real[i] = (input[start + i] ?? 0) * window[i]
-      imag.fill(0)
-      transform(real, imag)
-      let originalEnergy = 0, newEnergy = 0
-      for (let i = 0; i < SIZE; i++) {
-        const bin = Math.min(i, SIZE - i)
-        const dB = responses.reduce((sum, response, j) => sum + weights[j] * response.gainDb[bin], 0)
-        const gain = 10 ** (dB / 20)
-        const energy = real[i] ** 2 + imag[i] ** 2
-        originalEnergy += energy
-        newEnergy += energy * gain ** 2
-        real[i] *= gain
-        imag[i] *= gain
-      }
-      level = clamp(Math.sqrt((originalEnergy + 1e-14) / (newEnergy + 1e-14)), 0.55, 1.8)
-      transform(real, imag, true)
-    }
-    for (let i = Math.max(0, -start); i < Math.min(SIZE, input.length - start); i++) {
-      const at = start + i
-      const weight = window[i] ** 2
-      accum[at] += voiced ? real[i] * window[i] * level : input[at] * weight
-      coverage[at] += weight
-    }
-    if ((start + SIZE) % (HOP * 24) === 0) progress(clamp(center / input.length, 0, 1))
-  }
-  const output = new Float32Array(input)
-  for (const { start, end } of regions) {
-    for (let i = start; i < end; i++) {
-      const blend = Math.min(1, (i - start) / FADE, (end - 1 - i) / FADE)
-      output[i] = input[i] * (1 - blend) + accum[i] / coverage[i] * blend
-    }
-  }
-  return output
-}
-
 export function transferVoice(
-  engine: Chimera, speech: Float32Array, target: Voice, progress: (fraction: number) => void = () => {}, averageStableCycles = false,
+  engine: Chimera, speech: Float32Array, target: Voice, progress: (fraction: number) => void = () => {}, averageStableCycles = false, timbre?: TimbreProfile,
 ): VoiceTransferResult {
   if (!Number.isFinite(target.f0) || target.f0 <= 0) throw new Error('기준 목소리의 기본 진동수를 측정할 수 없습니다.')
   const analysis = analyze(speech, 60, fraction => progress(0.38 * fraction), { averageStableCycles })
@@ -177,8 +133,16 @@ export function transferVoice(
   const pitchRatio = clamp(target.f0 / sourceF0, 0.55, 1.9)
   progress(0.6)
   const shifted = shiftVoicedPitch(input, analysis.frames, regions, pitchRatio)
-  const responses = vowelResponses(engine, sourceVoice, target)
-  const samples = applyEnvelope(shifted, analysis.frames, regions, responses, fraction => progress(0.63 + 0.34 * fraction))
+  const responses = vowelResponses(engine, sourceVoice, target, input, analysis, observations, timbre)
+  const gains = new Float64Array(SIZE / 2 + 1)
+  const samples = shapeVoicedSpectrum(shifted, RATE, regions, (center, region) => {
+    const weights = weightsFor(responses, nearbyFormants(analysis.frames, regions[region], center))
+    for (let bin = 0; bin < gains.length; bin++) {
+      const db = responses.reduce((total, response, i) => total + weights[i] * response.gainDb[bin], 0)
+      gains[bin] = 10 ** (db / 20)
+    }
+    return gains
+  }, fraction => progress(0.63 + 0.34 * fraction))
   preserveBriefUnvoicedSounds(input, samples, analysis.frames, regions)
   let peak = 0
   for (const sample of samples) {

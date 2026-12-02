@@ -1,13 +1,14 @@
 import { analyze, RATE } from './analysis'
 import { demo } from './audio'
-import { getChimera } from './chimera'
+import { getChimera, SYNTH_RATE } from './chimera'
 import { experiment } from './experiments'
 import type { Reply, Request } from './jobs'
 import { cleanRecording } from './noise-reduction'
 import { simulate } from './physics'
-import { estimateReferenceModel, referenceProfile } from './reference-profile'
+import { calibrateTimbre, estimateReferenceModel, referenceProfile } from './reference-profile'
 import { transferVoice } from './voice-transfer'
 import { hasHangul, hasLatin, normalizeSpeechText } from './speech-text'
+import { applySpeechTimbre } from './timbre'
 
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
   const send = (message: Reply, transfer: Transferable[] = []) => self.postMessage(message, { transfer })
@@ -17,20 +18,29 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
       switch (data.kind) {
         case 'analyze': return analyze(data.samples ?? demo(), data.duration, progress)
         case 'physics': return simulate(data.length / 100, data.cells, data.area1, data.area1, data.loss)
-        case 'synthesize': return (await getChimera(data.wasm)).synthesize(data.voice, data.mode, data.text)
+        case 'synthesize': {
+          const result = (await getChimera(data.wasm)).synthesize(data.voice, data.mode, data.text)
+          if (data.mode === 'vowel' && data.timbre?.length) {
+            result.samples = applySpeechTimbre(result.samples, SYNTH_RATE,
+              [{ ipa: data.voice.vowel, kind: 'vowel', t0: 0, t1: result.samples.length / SYNTH_RATE }], data.timbre, progress)
+          }
+          return result
+        }
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
-        case 'transfer': return transferVoice(await getChimera(data.wasm), data.speech, data.voice, progress, data.noiseReduced)
+        case 'transfer': return transferVoice(await getChimera(data.wasm), data.speech, data.voice, progress, data.noiseReduced, data.timbre)
         case 'cleanRecording': return cleanRecording(data.samples, progress)
         case 'voiceModel': {
           const recording = await cleanRecording(data.samples, fraction => progress(0.2 * fraction))
           const analysis = analyze(recording.samples, recording.samples.length / RATE, fraction => progress(0.2 + 0.48 * fraction),
             { averageStableCycles: recording.noiseReduced })
           const { f0, observations } = referenceProfile(analysis, data.cues)
-          const model = observations.length ? estimateReferenceModel(
-            await getChimera(data.wasm), observations, { ...data.voice, f0: f0 ?? observations[0].f0 },
-            fraction => progress(0.68 + 0.32 * fraction),
-          ) : undefined
-          return { ...recording, analysis, model }
+          if (!observations.length) return { ...recording, analysis }
+          const engine = await getChimera(data.wasm)
+          const fit = estimateReferenceModel(engine, observations, { ...data.voice, f0: f0 ?? observations[0].f0 },
+            fraction => progress(0.68 + 0.24 * fraction))
+          const timbre = calibrateTimbre(engine, recording.samples, analysis, observations, fit.voice,
+            fraction => progress(0.92 + 0.08 * fraction))
+          return { ...recording, analysis, model: { ...fit, timbre } }
         }
         case 'speak': {
           const text = normalizeSpeechText(data.text)
@@ -44,7 +54,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
               ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
               : new TextDecoder().decode(bytes)
           }
-          return engine.speak(data.voice, data.text, dictionary, progress)
+          return engine.speak(data.voice, text, dictionary, progress, data.timbre)
         }
         case 'experiment': {
           const engine = ['D', 'E', 'G'].includes(data.id) ? await getChimera(data.wasm) : undefined
