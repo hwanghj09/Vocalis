@@ -2,6 +2,19 @@ export const MAX_SPEECH_TEXT = 180
 export const hasHangul = (text: string) => /[가-힣\u1100-\u11ff]/u.test(text)
 export const hasLatin = (text: string) => /[a-z]/i.test(text.normalize('NFKC'))
 
+export function encodeKoreanVoice(ipa: string, vocabulary: ReadonlyMap<string, number>) {
+  const words = ipa.replace(/\s*\|\s*/gu, ', ').replace(/\s*‖\s*/gu, '. ').trim().split(/\s+/u)
+  const ids = [1, 0]
+  for (const word of [...words, '.']) {
+    const phones = Array.from(word).flatMap(symbol => symbol === '_' ? [] : vocabulary.get(symbol) ?? [])
+    if (!phones.length) continue
+    // Mimic 3 KSS was trained with separate word and phoneme separators.
+    for (const phone of phones) ids.push(phone, 0)
+    ids.push(5, 0)
+  }
+  return ids.some(id => id >= 11) ? [...ids, 2] : []
+}
+
 const digits = ['영', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구']
 const units = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉']
 const tens = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔']

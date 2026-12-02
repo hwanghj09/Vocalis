@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { meanVoice, SPEAKER_CHANNELS, validSpeaker } from '../src/engine/speaker-profile'
+import { acceptsTimbreCorrection, meanVoice, refineTimbre, SPEAKER_CHANNELS, validSpeaker } from '../src/engine/speaker-profile'
 
 const profile = (...leading: number[]) => Array.from({ length: SPEAKER_CHANNELS }, (_, i) => leading[i] ?? 0)
 
@@ -23,5 +23,21 @@ describe('speaker profile calibration', () => {
     expect(meanVoice([{ values, weight: 2 }], true)).toEqual(values)
     expect(validSpeaker({ version: 'openvoice-v2', values })).toBe(true)
     expect(validSpeaker({ version: 'openvoice-v2', values: profile(NaN) })).toBe(false)
+  })
+
+  it('accepts a stronger target match and rejects an increase in source voice leakage', () => {
+    const target = profile(1, 0, 0)
+    const source = profile(0, 1, 0)
+    const before = profile(0.85, 0.1, 0.51)
+    expect(acceptsTimbreCorrection(before, profile(0.98, 0.06, 0.15), target, source)).toBe(true)
+    expect(acceptsTimbreCorrection(before, profile(0.94, 0.30, 0.08), target, source)).toBe(false)
+    expect(acceptsTimbreCorrection(before, before, target, source)).toBe(false)
+  })
+
+  it('limits the compensation when an output embedding differs sharply from the target', () => {
+    const baseline = Float32Array.from(profile(1, 0))
+    const corrected = refineTimbre(baseline, profile(1, 0), profile(0, 1), profile(-10, 0))
+    expect(corrected[0] - baseline[0]).toBeCloseTo(0.7 * Math.SQRT2)
+    expect(corrected[1]).toBe(0)
   })
 })

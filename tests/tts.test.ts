@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { analyze } from '../src/engine/analysis'
 import { resample } from '../src/engine/audio'
 import { Chimera, DEFAULT_VOICE, SYNTH_RATE } from '../src/engine/chimera'
-import { normalizeSpeechText } from '../src/engine/speech-text'
+import { encodeKoreanVoice, normalizeSpeechText } from '../src/engine/speech-text'
 
 describe('text speech', async () => {
   const { instance } = await WebAssembly.instantiate(new Uint8Array(await readFile('public/engine/chimera_wasm.wasm')).buffer)
@@ -16,6 +16,12 @@ describe('text speech', async () => {
     expect(normalizeSpeechText('10월에는 2.5%입니다.')).toMatch(/시월에는.*이 점 오 퍼센트/)
     expect(() => normalizeSpeechText('   ')).toThrow()
     expect(() => normalizeSpeechText('あいう')).toThrow('한글 또는 영어')
+  })
+
+  it('encodes Korean word boundaries and comma pauses in the format the voice was trained on', () => {
+    const dictionary = new Map([[' ', 0], ['|', 3], ['.', 10], [',', 8], ['n', 22], ['ˈ', 6], ['e', 14], ['m', 21], ['u', 29]])
+    expect(encodeKoreanVoice('n_ˈe | m_u', dictionary)).toEqual([1, 0, 22, 0, 6, 0, 14, 0, 8, 0, 5, 0, 21, 0, 29, 0, 5, 0, 10, 0, 5, 0, 2])
+    expect(encodeKoreanVoice(' | ', dictionary)).toEqual([])
   })
 
   it('renders complete Korean sentences with the requested physical voice and pitch', () => {

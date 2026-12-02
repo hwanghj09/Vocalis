@@ -24,11 +24,11 @@ async function recordedProfile(wasm: string, reference?: Float32Array, cues?: Re
 }
 
 async function recordedSpeech(wasm: string, samples: Float32Array, rate: number, steps: number | undefined, speaker: SpeakerProfile | undefined,
-  progress: (fraction: number) => void): Promise<GeneratedVoice | undefined> {
+  progress: (fraction: number) => void, calibrate = false): Promise<GeneratedVoice | undefined> {
   if (!speaker) return undefined
   try {
     const { convertVoice } = await import('./openvoice')
-    return { samples: await convertVoice(wasm, samples, rate, speaker, steps ?? 0, progress), rate, method: 'neural', speaker }
+    return { samples: await convertVoice(wasm, samples, rate, speaker, steps ?? 0, progress, calibrate), rate, method: 'neural', speaker }
   } catch (error) { console.warn('OpenVoice synthesis unavailable', error) }
   return undefined
 }
@@ -56,7 +56,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
         case 'transfer': {
           const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
-          const converted = await recordedSpeech(data.wasm, data.speech, RATE, data.pitchSteps, speaker, progress)
+          const converted = await recordedSpeech(data.wasm, data.speech, RATE, data.pitchSteps, speaker, progress, true)
           if (converted) return converted
           const { samples } = transferVoice(await getChimera(data.wasm), data.speech, withPitch(data.voice, data.pitchSteps),
             progress, data.noiseReduced, data.timbre, data.prosody)

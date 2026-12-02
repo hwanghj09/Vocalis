@@ -1,4 +1,5 @@
 import { Tensor } from 'onnxruntime-web/wasm'
+import { encodeKoreanVoice } from './speech-text'
 import { loadVoiceModel } from './voice-runtime'
 
 export const KOREAN_SPEECH_RATE = 22050
@@ -15,13 +16,12 @@ type ESpeak = {
   _free(pointer: number): void
 }
 
-function phonemesFor(text: string, engine: ESpeak, voice: Phonemizer, vocabulary: Map<string, number>) {
+function phonemesFor(text: string, engine: ESpeak, voice: Phonemizer) {
   const { ptr } = voice.convert_to_phonemes(text, true)
-  if (!ptr) return []
+  if (!ptr) return ''
   try {
     const end = engine.HEAPU8.indexOf(0, ptr)
-    const symbols = new TextDecoder().decode(engine.HEAPU8.subarray(ptr, end))
-    return Array.from(symbols).flatMap(symbol => symbol === '_' ? [] : vocabulary.get(symbol) ?? [])
+    return new TextDecoder().decode(engine.HEAPU8.subarray(ptr, end))
   } finally { engine._free(ptr) }
 }
 
@@ -46,9 +46,8 @@ export async function makeKoreanSpeech(engineUrl: string, text: string, progress
   let total = 0
   try {
     for (const [index, phrase] of phrases.entries()) {
-      const phones = phonemesFor(phrase, engine, voice, vocabulary)
-      if (!phones.some(id => id >= 11)) continue
-      const ids = [1, 0, ...phones.flatMap(id => [id, 0]), 10, 0, 2, 0]
+      const ids = encodeKoreanVoice(phonemesFor(phrase, engine, voice), vocabulary)
+      if (!ids.length) continue
       const { output } = await session.run({
         input: new Tensor('int64', ids.map(BigInt), [1, ids.length]),
         input_lengths: new Tensor('int64', [BigInt(ids.length)], [1]),

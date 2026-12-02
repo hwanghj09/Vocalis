@@ -4,7 +4,8 @@ import { resample } from './audio'
 import { transform } from './fft'
 import { shiftVoicedPitch, voicedRegions } from './pitch-shift'
 import { clamp } from './spectral-envelope'
-import { meanVoice, SPEAKER_CHANNELS, SPEAKER_PROFILE_REVISION, type SpeakerProfile, type VoiceExample } from './speaker-profile'
+import { acceptsTimbreCorrection, meanVoice, refineTimbre, SPEAKER_CHANNELS, SPEAKER_PROFILE_REVISION,
+  voiceSimilarity, type SpeakerProfile, type VoiceExample } from './speaker-profile'
 import { loadVoiceModel } from './voice-runtime'
 
 const MODEL_RATE = 22050
@@ -13,6 +14,9 @@ const HOP = 256
 const BINS = FFT_SIZE / 2 + 1
 const PAD = (FFT_SIZE - HOP) / 2
 const CHANNELS = 192
+const CHUNK_FRAMES = 384
+const CONTEXT_FRAMES = 64
+const CALIBRATION_FRAMES = Math.round(2.6 * MODEL_RATE / HOP)
 const HANN = Float64Array.from({ length: FFT_SIZE }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / FFT_SIZE))
 
 // OpenVoice uses periodic Hann, reflection padding and linear STFT magnitudes.
@@ -99,6 +103,73 @@ function latentNoise(frames: number) {
   return result
 }
 
+type RenderWindow = (start: number, end: number, timbre: Float32Array<ArrayBuffer>) => Promise<Float32Array<ArrayBuffer>>
+
+function voiceRenderer(session: InferenceSession, input: Float32Array, source: number[], total: number): RenderWindow {
+  const noise = latentNoise(total)
+  const sourceTensor = new Tensor('float32', Float32Array.from(source), [1, SPEAKER_CHANNELS, 1])
+  return async (first, last, timbre) => {
+    const start = Math.max(0, first - CONTEXT_FRAMES), end = Math.min(total, last + CONTEXT_FRAMES)
+    const frames = end - start
+    const segmentNoise = new Float32Array(CHANNELS * frames)
+    for (let channel = 0; channel < CHANNELS; channel++) {
+      segmentNoise.set(noise.subarray(channel * total + start, channel * total + end), channel * frames)
+    }
+    const { audio } = await session.run({
+      spec: spectrogram(input, start, end), spec_lengths: new Tensor('int64', [BigInt(frames)], [1]),
+      g_src: sourceTensor, g_tgt: new Tensor('float32', timbre, [1, SPEAKER_CHANNELS, 1]),
+      noise: new Tensor('float32', segmentNoise, [1, CHANNELS, frames]), tau: new Tensor('float32', [0.3], []),
+    })
+    try {
+      const samples = audio.data
+      if (!(samples instanceof Float32Array) || samples.length !== frames * HOP || !samples.every(Number.isFinite)) {
+        throw new Error('목소리 변환에서 유효한 소리를 생성하지 못했습니다.')
+      }
+      return samples.slice((first - start) * HOP, (last - start) * HOP)
+    } finally { audio.dispose() }
+  }
+}
+
+function calibrationWindow(input: Float32Array, total: number) {
+  const size = Math.min(total, CALIBRATION_FRAMES)
+  const interval = Math.max(1, Math.round(size / 3))
+  let best = 0, density = -1
+  for (let first = 0; first <= total - size; first += interval) {
+    const end = Math.min(input.length, (first + size) * HOP)
+    const levels: number[] = []
+    let active = 0
+    for (let at = first * HOP; at < end; at += 8) {
+      const value = Math.abs(input[at])
+      levels.push(value)
+      active += Number(value > 0.012)
+    }
+    // Prefer a mostly spoken span over one dominated by a breath or silence.
+    const coverage = active / levels.length + 0.08 * percentile(levels, 0.6) / Math.max(0.01, percentile(levels, 0.99))
+    if (coverage > density) { best = first; density = coverage }
+  }
+  return { first: best, last: best + size }
+}
+
+async function calibrateConversion(encoder: InferenceSession, render: RenderWindow, input: Float32Array, total: number,
+  source: number[], target: number[], defaultTimbre: Float32Array<ArrayBuffer>) {
+  if (input.length < 2.1 * MODEL_RATE || voiceSimilarity(source, target) > 0.955) return undefined
+  const { first, last } = calibrationWindow(input, total)
+  try {
+    const samples = await render(first, last, defaultTimbre)
+    const measured = await encodeSpeaker(encoder, speakerClips(samples, MODEL_RATE), MODEL_RATE)
+    if (voiceSimilarity(measured, target) < 0.95) {
+      const timbre = refineTimbre(defaultTimbre, target, source, measured)
+      const trial = await render(first, last, timbre)
+      const checked = await encodeSpeaker(encoder, speakerClips(trial, MODEL_RATE), MODEL_RATE)
+      if (acceptsTimbreCorrection(measured, checked, target, source)) return { first, last, samples: trial, timbre }
+    }
+    return { first, last, samples, timbre: defaultTimbre }
+  } catch (error) {
+    console.warn('Voice timbre calibration unavailable', error)
+    return undefined
+  }
+}
+
 function preservePauses(original: Float32Array, converted: Float32Array<ArrayBuffer>, rate: number) {
   const step = Math.round(rate * 0.01)
   const levels = frameLevels(original, step)
@@ -130,46 +201,36 @@ function changePitch(signal: Float32Array<ArrayBuffer>, steps: number) {
 }
 
 export async function convertVoice(engineUrl: string, speech: Float32Array, rate: number, target: SpeakerProfile, pitchSteps: number,
-  progress: (fraction: number) => void = () => {}) {
+  progress: (fraction: number) => void = () => {}, calibrate = false) {
   const input = resample(speech, rate, MODEL_RATE)
   const encoder = await loadVoiceModel(engineUrl, 'openvoice_speaker')
-  let source: number[]
-  try { source = await encodeSpeaker(encoder, speakerClips(input, MODEL_RATE), MODEL_RATE) }
-  finally { await encoder.release() }
-
-  progress(0.13)
-  const converter = await loadVoiceModel(engineUrl, 'openvoice_converter_q8')
   const total = Math.ceil(input.length / HOP)
   const output = new Float32Array(total * HOP)
-  const noise = latentNoise(total)
-  const sourceTensor = new Tensor('float32', Float32Array.from(source), [1, SPEAKER_CHANNELS, 1])
-  // A modest increase in the source-to-reference difference reduces source timbre leakage.
-  const timbre = Float32Array.from(target.values, (value, i) => value + 0.3 * (value - source[i]))
-  const targetTensor = new Tensor('float32', timbre, [1, SPEAKER_CHANNELS, 1])
   try {
-    const size = 384, context = 64
-    for (let first = 0; first < total; first += size) {
-      const last = Math.min(total, first + size)
-      const start = Math.max(0, first - context), end = Math.min(total, last + context)
-      const frames = end - start
-      const segmentNoise = new Float32Array(CHANNELS * frames)
-      for (let channel = 0; channel < CHANNELS; channel++) {
-        segmentNoise.set(noise.subarray(channel * total + start, channel * total + end), channel * frames)
+    const source = await encodeSpeaker(encoder, speakerClips(input, MODEL_RATE), MODEL_RATE)
+    progress(0.13)
+    const converter = await loadVoiceModel(engineUrl, 'openvoice_converter_q8')
+    try {
+      const render = voiceRenderer(converter, input, source, total)
+      // Increase the source-to-reference difference modestly to reduce source leakage.
+      const baseline = Float32Array.from(target.values, (value, i) => value + 0.3 * (value - source[i]))
+      const probe = calibrate ? await calibrateConversion(encoder, render, input, total, source, target.values, baseline) : undefined
+      const timbre = probe?.timbre ?? baseline
+      const remaining = probe ? [[0, probe.first], [probe.last, total]] : [[0, total]]
+      let processed = 0
+      if (probe) {
+        output.set(probe.samples, probe.first * HOP)
+        processed = probe.last - probe.first
+        progress(0.18 + 0.75 * processed / total)
       }
-      const { audio } = await converter.run({
-        spec: spectrogram(input, start, end), spec_lengths: new Tensor('int64', [BigInt(frames)], [1]),
-        g_src: sourceTensor, g_tgt: targetTensor, noise: new Tensor('float32', segmentNoise, [1, CHANNELS, frames]),
-        tau: new Tensor('float32', [0.3], []),
-      })
-      const samples = audio.data
-      if (!(samples instanceof Float32Array) || samples.length !== frames * HOP || !samples.every(Number.isFinite)) {
-        throw new Error('목소리 변환에서 유효한 소리를 생성하지 못했습니다.')
+      for (const [start, end] of remaining) for (let first = start; first < end; first += CHUNK_FRAMES) {
+        const last = Math.min(end, first + CHUNK_FRAMES)
+        output.set(await render(first, last, timbre), first * HOP)
+        processed += last - first
+        progress(0.18 + 0.75 * processed / total)
       }
-      output.set(samples.subarray((first - start) * HOP, (last - start) * HOP), first * HOP)
-      audio.dispose()
-      progress(0.18 + 0.75 * last / total)
-    }
-  } finally { await converter.release() }
+    } finally { await converter.release() }
+  } finally { await encoder.release() }
 
   const pitched = changePitch(output.subarray(0, input.length), pitchSteps)
   const final = new Float32Array(speech.length)
