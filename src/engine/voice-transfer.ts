@@ -2,8 +2,9 @@ import { analyze, median, RATE, type Frame } from './analysis'
 import { type Chimera, DEFAULT_VOICE, type Inverse, type Voice, VOWELS } from './chimera'
 import { selectFormantTargets, type FormantTarget } from './formant-target'
 import { preserveBriefUnvoicedSounds, shiftVoicedPitch, voicedRegions, type VoicedRegion } from './pitch-shift'
+import { estimateSpeechProsody, speakerPitchRatio, type SpeechProsody } from './prosody'
 import { clamp, envelopeFftSize, shapeVoicedSpectrum } from './spectral-envelope'
-import { bandCorrection, correctionCurve, measureVowelEnvelopes, sharedTimbreCorrection, vowelDistance, type TimbreProfile } from './timbre'
+import { bandCorrection, correctionCurve, harmonicEnvelope, measureVowelEnvelopes, sharedTimbreCorrection, vowelDistance, type TimbreProfile } from './timbre'
 
 const SIZE = envelopeFftSize(RATE)
 
@@ -13,7 +14,12 @@ export type VoiceTransferResult = {
 }
 
 type Transfer = ReturnType<Chimera['geometry']>['transfer']
-type Response = { formants: number[]; gainDb: Float64Array }
+type Response = { formants: number[]; gainDb: Float64Array; reference?: number[] }
+
+const spectralBand = Float64Array.from({ length: SIZE / 2 + 1 }, (_, bin) => {
+  const hz = bin * RATE / SIZE
+  return clamp((hz - 120) / 240, 0, 1) * clamp((6600 - hz) / 1700, 0, 1)
+})
 
 export function estimateTransferModel(
   engine: Chimera, observations: FormantTarget[], voice: Voice, progress: (fraction: number) => void = () => {},
@@ -78,7 +84,7 @@ function vowelResponses(engine: Chimera, source: Voice, target: Voice, input: Fl
     // without imposing narrow notches or amplifying numerical nulls.
     const gainDb = difference.map((_, bin) => {
       const hz = bin * RATE / SIZE
-      const reveal = clamp((hz - 120) / 240, 0, 1) * clamp((6600 - hz) / 1700, 0, 1)
+      const reveal = spectralBand[bin]
       const radius = Math.max(4, Math.round(bin * 0.045))
       let total = 0, weight = 0
       for (let j = Math.max(0, bin - radius); j <= Math.min(difference.length - 1, bin + radius); j++) {
@@ -91,7 +97,8 @@ function vowelResponses(engine: Chimera, source: Voice, target: Voice, input: Fl
       const residual = targetVowel ? 0.75 * bandCorrection(targetVowel.correctionDb, hz) : shared ? 0.45 * bandCorrection(shared, hz) : 0
       return reveal * clamp(physical + residual, -14, 14)
     })
-    return { formants: targetVowel?.formants && sourceVowel ? sourceVowel.formants : from.formants, gainDb }
+    return { formants: targetVowel?.formants && sourceVowel ? sourceVowel.formants : from.formants, gainDb,
+      reference: targetVowel?.formants ? targetVowel.envelopeDb : undefined }
   })
 }
 
@@ -106,8 +113,7 @@ function weightsFor(responses: Response[], formants: number[], measured: boolean
   return weights.map(weight => weight / total)
 }
 
-function nearbyFormants(frames: Frame[], region: VoicedRegion, center: number) {
-  const index = clamp(Math.round((center / RATE - frames[0].time) / 0.02), region.firstFrame, region.lastFrame)
+function nearbyFormants(frames: Frame[], region: VoicedRegion, index: number) {
   for (const offset of [0, -1, 1, -2, 2]) {
     const at = index + offset
     if (at < region.firstFrame || at > region.lastFrame) continue
@@ -116,8 +122,21 @@ function nearbyFormants(frames: Frame[], region: VoicedRegion, center: number) {
   return []
 }
 
+function localCorrection(shifted: Float32Array, center: number, f0: number, formants: number[], responses: Response[], weights: number[]) {
+  // Prefer the baseline response near vowel transitions or where the recording only supports other vowels.
+  const candidates = responses.flatMap(({ formants: typical, reference }, i) => reference
+    ? [{ reference, weight: weights[i] * clamp((4 - vowelDistance(formants, typical)) / 2.8, 0, 1) }] : [])
+  const coverage = candidates.reduce((sum, candidate) => sum + candidate.weight, 0)
+  if (coverage < 0.18) return undefined
+  const actual = harmonicEnvelope(shifted, RATE, center / RATE, f0)
+  if (!actual) return undefined
+  const expected = actual.map((_, band) => candidates.reduce((sum, candidate) => sum + candidate.weight * candidate.reference[band], 0) / coverage)
+  return { curve: correctionCurve(expected, actual), weight: 0.86 * coverage }
+}
+
 export function transferVoice(
   engine: Chimera, speech: Float32Array, target: Voice, progress: (fraction: number) => void = () => {}, averageStableCycles = false, timbre?: TimbreProfile,
+  prosody?: SpeechProsody | null,
 ): VoiceTransferResult {
   if (!Number.isFinite(target.f0) || target.f0 <= 0) throw new Error('기준 목소리의 기본 진동수를 측정할 수 없습니다.')
   const analysis = analyze(speech, 60, fraction => progress(0.38 * fraction), { averageStableCycles })
@@ -126,7 +145,8 @@ export function transferVoice(
   if (!regions.length || analysis.f0.value === null) {
     throw new Error('내용 음성에서 이어지는 유성 발화를 찾지 못했습니다. 한 사람이 말한 녹음으로 다시 시도하세요.')
   }
-  const sourceF0 = median(regions.flatMap(region => analysis.frames.slice(region.firstFrame, region.lastFrame + 1).map(frame => frame.f0!)))
+  const sourceProsody = prosody && estimateSpeechProsody(analysis.frames)
+  const sourceF0 = sourceProsody?.f0 ?? median(regions.flatMap(region => analysis.frames.slice(region.firstFrame, region.lastFrame + 1).map(frame => frame.f0!)))
   const measured = timbre?.some(entry => entry.formants) ?? false
   const observations = selectFormantTargets(analysis, measured ? 7 : 4, 2)
   const neutral = { ...DEFAULT_VOICE, f0: sourceF0 }
@@ -134,14 +154,27 @@ export function transferVoice(
   const estimatedSource = !!estimate && estimate.best.rmse <= 180
   const sourceVoice = estimatedSource ? estimate.voice : neutral
   const pitchRatio = clamp(target.f0 / sourceF0, 0.55, 1.9)
+  const localPitchRatio = sourceProsody && prosody ? speakerPitchRatio(sourceProsody, prosody, target.f0) : () => pitchRatio
   progress(0.6)
-  const shifted = shiftVoicedPitch(input, analysis.frames, regions, pitchRatio)
+  const shifted = shiftVoicedPitch(input, analysis.frames, regions, sourceProsody ? localPitchRatio : pitchRatio)
   const responses = vowelResponses(engine, sourceVoice, target, input, analysis, observations, timbre)
   const gains = new Float64Array(SIZE / 2 + 1)
-  const samples = shapeVoicedSpectrum(shifted, RATE, regions, (center, region) => {
-    const weights = weightsFor(responses, nearbyFormants(analysis.frames, regions[region], center), measured)
+  const samples = shapeVoicedSpectrum(shifted, RATE, regions, (center, regionIndex) => {
+    const region = regions[regionIndex]
+    const index = clamp(Math.round((center / RATE - analysis.frames[0].time) / 0.02), region.firstFrame, region.lastFrame)
+    const frame = analysis.frames[index]
+    const formants = nearbyFormants(analysis.frames, region, index)
+    const weights = weightsFor(responses, formants, measured)
+    const edge = clamp((Math.min(center - region.start, region.end - center) / RATE - 0.018) / 0.028, 0, 1)
+    const confidence = edge * clamp(((frame.hnr ?? 0) - 7) / 6, 0, 1)
+    const local = measured && confidence > 0 && frame.f0 && formants.length >= 2
+      ? localCorrection(shifted, center, clamp(frame.f0 * localPitchRatio(frame.f0), 60, 600), formants, responses, weights)
+      : undefined
+    const mix = confidence * (local?.weight ?? 0)
     for (let bin = 0; bin < gains.length; bin++) {
-      const db = responses.reduce((total, response, i) => total + weights[i] * response.gainDb[bin], 0)
+      const baseline = responses.reduce((total, response, i) => total + weights[i] * response.gainDb[bin], 0)
+      const hz = bin * RATE / SIZE
+      const db = local ? (1 - mix) * baseline + mix * spectralBand[bin] * bandCorrection(local.curve, hz) : baseline
       gains[bin] = 10 ** (db / 20)
     }
     return gains

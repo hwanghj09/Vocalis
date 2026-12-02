@@ -22,8 +22,8 @@ function resonantRecording(pitch, formants, length) {
     return { a: 2 * radius * Math.cos(2 * Math.PI * frequency / 16000), b: radius ** 2, previous: 0, older: 0 }
   })
   let phase = 0
-  const samples = Float32Array.from({ length }, () => {
-    phase += pitch / 16000
+  const samples = Float32Array.from({ length }, (_, i) => {
+    phase += (typeof pitch === 'number' ? pitch : pitch(i / 16000)) / 16000
     let value = phase >= 1 ? 1 : 0
     if (phase >= 1) phase -= 1
     for (const pole of poles) {
@@ -57,7 +57,7 @@ function prefixPower(wave, frames) {
 const url = 'http://127.0.0.1:4173/Vocalis/'
 const fixtures = await mkdtemp(join(tmpdir(), 'vocalis-smoke-'))
 const microphone = join(fixtures, 'reference.wav')
-await writeFile(microphone, resonantRecording(184, [760, 1400, 2700, 3890], 48000))
+await writeFile(microphone, resonantRecording(time => 184 * 2 ** (0.24 * Math.sin(time * 2 * Math.PI)), [760, 1400, 2700, 3890], 48000))
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort', '--base', '/Vocalis/'], { stdio: 'inherit' })
 let browser
 try {
@@ -172,7 +172,7 @@ try {
   assert.match(await currentLine.innerText(), /^안녕하세요/)
   await button('녹음 끝내기').click()
   await page.getByText('발성 모델 준비', { exact: true }).waitFor()
-  const learnedTimbre = page.getByText(/녹음 음색 반영 · 모음 [1-7]종/)
+  const learnedTimbre = page.getByText(/녹음 음색 반영 · 모음 [1-7]종 · 말할 때의 음높이 변화 반영/)
   await learnedTimbre.waitFor()
   const referencePlayer = page.locator('section').filter({ has: page.getByRole('heading', { name: '1. 내 목소리 녹음', exact: true }) })
   assert.ok(Number(await referencePlayer.getByRole('slider', { name: '재생 위치' }).getAttribute('max')) >= 21)
@@ -201,7 +201,7 @@ try {
   assert.equal(await button('기준 목소리로 변환').isDisabled(), true)
   await page.getByRole('checkbox', { name: /이 사람이 말한 음성/ }).check()
   await page.getByLabel('내용 음성 파일', { exact: true }).setInputFiles({
-    name: 'speech.wav', mimeType: 'audio/wav', buffer: resonantRecording(117, [450, 1010, 2380, 3400], 32000),
+    name: 'speech.wav', mimeType: 'audio/wav', buffer: resonantRecording(time => 117 * 2 ** (0.14 * Math.sin(time * 2 * Math.PI)), [450, 1010, 2380, 3400], 32000),
   })
   await button('기준 목소리로 변환').click()
   await page.getByText('변환된 합성 음성', { exact: true }).waitFor()
@@ -257,7 +257,7 @@ try {
   assert.equal(cleanupWave.length, noisyReference.length)
   assert.ok(prefixPower(cleanupWave, 6000) < 0.25 * prefixPower(noisyReference, 6000))
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: self-paced and long recording, noise reduction and WAV export, saved timbre calibration, 3D model, speech, pitch, conversion, recovery, and mobile.')
+  console.log('Browser smoke passed: self-paced and long recording, noise reduction and WAV export, saved timbre and intonation, 3D model, speech, pitch, conversion, recovery, and mobile.')
 } finally {
   await browser?.close()
   server.kill()

@@ -394,7 +394,7 @@ export default function App() {
     const inputControls = { enabled: canWork, canStop: !!stopRecord.current, onStop: () => stopRecord.current?.() }
     const referenceDuration = Math.min(session.originalDuration ?? analysis?.duration ?? 0, MAX_REFERENCE_SECONDS)
     const canBuild = canWork && session.consent && !session.demo && !!session.original &&
-      (!model?.calibration || model.timbreVersion !== VOWEL_CALIBRATION_VERSION || session.noiseReduced === undefined)
+      (!model?.calibration || model.timbreVersion !== VOWEL_CALIBRATION_VERSION || model.prosody === undefined || session.noiseReduced === undefined)
       && (!analysis || !!model || observations.length > 0 || referenceDuration > analysis.duration + 0.1)
     return <>
       <header className="studio-heading">
@@ -434,14 +434,14 @@ export default function App() {
         onSpeak={text => {
           if (!referenceVoice) return
           setSpoken(undefined)
-          run('speak', '텍스트 음성 만드는 중', { text, voice: referenceVoice, timbre: model?.timbre }, samples => {
+          run('speak', '텍스트 음성 만드는 중', { text, voice: referenceVoice, timbre: model?.timbre, prosody: model?.prosody }, samples => {
             setSpoken({ blob: wav(samples, SYNTH_RATE, true), name: '텍스트 합성 음성', duration: samples.length / SYNTH_RATE })
           })
         }}
         onConvert={() => {
           if (!referenceVoice || !speech || !speechConsent) return
           run('transfer', '내용 음성에 기준 모델 적용', { speech: speech.samples, voice: referenceVoice,
-            noiseReduced: !!speech.clip.cleaned, timbre: model?.timbre }, setConverted)
+            noiseReduced: !!speech.clip.cleaned, timbre: model?.timbre, prosody: model?.prosody }, setConverted)
         }}
         onPitch={steps => { setPitchSteps(steps); clearReferenceOutput() }}
         onSave={() => void persist('이 브라우저에 목소리를 저장했습니다.')}

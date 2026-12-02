@@ -70,9 +70,9 @@ function epochs(input: Float32Array, frames: Frame[], region: VoicedRegion) {
   return marks
 }
 
-export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: VoicedRegion[], ratio: number) {
+export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: VoicedRegion[], ratio: number | ((frequency: number) => number)) {
   const output = new Float32Array(input)
-  if (Math.abs(ratio - 1) < 0.005) return output
+  if (typeof ratio === 'number' && Math.abs(ratio - 1) < 0.005) return output
 
   for (const region of regions) {
     const marks = epochs(input, frames, region)
@@ -82,7 +82,7 @@ export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: 
     let mark = 0
     // Follow the input timeline while moving the pulse spacing. Reuse or skip
     // grains at the same time in the phrase to preserve its duration.
-    for (let position = marks[0]; position < region.end; position += Math.max(RATE / 600, Math.min(RATE / 60, periodAt(frames, region, position) / ratio))) {
+    for (let position = marks[0]; position < region.end;) {
       while (mark + 1 < marks.length && Math.abs(marks[mark + 1] - position) < Math.abs(marks[mark] - position)) mark++
       const source = marks[mark]
       const at = Math.round(position)
@@ -95,6 +95,9 @@ export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: 
         sum[i] += input[j] * window
         weight[i] += window
       }
+      const period = periodAt(frames, region, position)
+      const localRatio = typeof ratio === 'number' ? ratio : ratio(RATE / period)
+      position += Math.max(RATE / 600, Math.min(RATE / 60, period / localRatio))
     }
     for (let i = 0; i < sum.length; i++) {
       if (weight[i] < 1e-6) continue

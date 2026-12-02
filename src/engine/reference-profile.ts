@@ -3,6 +3,7 @@ import { resample } from './audio'
 import { SYNTH_RATE, type CalibrationVoice, type Chimera, type Voice } from './chimera'
 import { selectFormantTargets, similarVowels, type FormantGroup, type FormantTarget } from './formant-target'
 import { estimatePitch, pitchSignal } from './pitch'
+import { estimateSpeechProsody } from './prosody'
 import { correctionCurve, harmonicEnvelope, measureVowelEnvelopes, medianEnvelope, vowelDistance,
   type TimbreProfile, type VowelObservation, type VowelTemplate } from './timbre'
 import { RECORDING_VOWELS, type VowelArticulation } from './vowel-calibration'
@@ -29,7 +30,7 @@ export function referenceProfile(analysis: Analysis, cues: RecordingCue[] = []) 
   // Use the entire signal when the first sentence's start wasn't marked.
   const sentences = analysis.frames.filter(frame => inSection(frame.time, 'sentences'))
   const wholeTake = () => observationsAcrossRecording(analysis, analysis.frames, 5, 2)
-  if (!sentences.length) return { f0: analysis.f0.value, observations: wholeTake() }
+  if (!sentences.length) return { f0: analysis.f0.value, observations: wholeTake(), prosody: estimateSpeechProsody(analysis.frames) }
 
   const pitch = sentences.flatMap(frame => (frame.hnr ?? 0) >= 5 ? frame.f0 ?? [] : [])
   const vowels = analysis.frames.filter(frame => inSection(frame.time, 'vowels'))
@@ -39,6 +40,7 @@ export function referenceProfile(analysis: Analysis, cues: RecordingCue[] = []) 
   return {
     f0: pitch.length >= 12 ? median(pitch) : analysis.f0.value,
     observations: observations.length ? observations : wholeTake(),
+    prosody: estimateSpeechProsody(sentences),
   }
 }
 

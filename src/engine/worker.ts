@@ -29,20 +29,20 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           return result
         }
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
-        case 'transfer': return transferVoice(await getChimera(data.wasm), data.speech, data.voice, progress, data.noiseReduced, data.timbre)
+        case 'transfer': return transferVoice(await getChimera(data.wasm), data.speech, data.voice, progress, data.noiseReduced, data.timbre, data.prosody)
         case 'cleanRecording': return cleanRecording(data.samples, progress)
         case 'voiceModel': {
           const recording = await cleanRecording(data.samples, fraction => progress(0.2 * fraction))
           const analysis = analyze(recording.samples, recording.samples.length / RATE, fraction => progress(0.2 + 0.48 * fraction),
             { averageStableCycles: recording.noiseReduced })
-          const { f0, observations } = referenceProfile(analysis, data.cues)
+          const { f0, observations, prosody } = referenceProfile(analysis, data.cues)
           if (!observations.length) return { ...recording, analysis }
           const engine = await getChimera(data.wasm)
-          const fit = estimateReferenceModel(engine, observations, { ...data.voice, f0: f0 ?? observations[0].f0 },
+          const fit = estimateReferenceModel(engine, observations, { ...data.voice, f0: prosody?.f0 ?? f0 ?? observations[0].f0 },
             fraction => progress(0.68 + 0.24 * fraction))
           const timbre = calibrateTimbre(engine, recording.samples, analysis, observations, fit.voice,
             fraction => progress(0.92 + 0.08 * fraction), data.cues)
-          return { ...recording, analysis, model: { ...fit, timbre, timbreVersion: VOWEL_CALIBRATION_VERSION } }
+          return { ...recording, analysis, model: { ...fit, timbre, timbreVersion: VOWEL_CALIBRATION_VERSION, prosody: prosody ?? null } }
         }
         case 'speak': {
           const text = normalizeSpeechText(data.text)
@@ -56,7 +56,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
               ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
               : new TextDecoder().decode(bytes)
           }
-          return engine.speak(data.voice, text, dictionary, progress, data.timbre)
+          return engine.speak(data.voice, text, dictionary, progress, data.timbre, data.prosody)
         }
         case 'experiment': {
           const engine = ['D', 'E', 'G'].includes(data.id) ? await getChimera(data.wasm) : undefined

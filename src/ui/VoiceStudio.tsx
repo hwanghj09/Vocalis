@@ -122,7 +122,7 @@ export function VoiceStudio(props: Props) {
             <div className="studio-script-heading"><strong>녹음 대본</strong>
               {reference.recording === undefined ? <small>최대 {MAX_REFERENCE_SECONDS}초</small>
                 : <output role="timer" aria-label="녹음 시간">{fmt(reference.recording)}초</output>}</div>
-            <p className="small muted">첫 줄의 모음을 1–2초씩 내고 사이에 잠깐 쉬세요. 문장은 평소 속도로 읽으세요. 40–90초를 권장합니다.</p>
+            <p className="small muted">첫 줄의 모음을 1–2초씩 내고 사이에 잠깐 쉬세요. 문장은 평소 속도와 억양으로 읽으세요. 40–90초를 권장합니다.</p>
             <div className="studio-script-lines" ref={script} role="region" aria-label="대본 문장" tabIndex={0}>
               {SCRIPT.map((line, index) => <p key={line} aria-current={promptLine === index ? 'step' : undefined}
                 className={'script-line' + (promptLine === index ? ' current' : '')}>{line}</p>)}
@@ -143,7 +143,7 @@ export function VoiceStudio(props: Props) {
         {model ? <div className="panel-body">
           <div className="studio-model">{section ? <Profile tract={model.tract} /> : <Tract3D tract={model.tract} />}</div>
           <p className="valid-note"><Check size={14} />발성 모델 준비</p>
-          {model.timbre?.length ? <p className="small muted">녹음 음색 반영 · 모음 {model.timbre.length}종</p>
+          {model.timbre?.length ? <p className="small muted">녹음 음색 반영 · 모음 {model.timbre.length}종{model.prosody && ' · 말할 때의 음높이 변화 반영'}</p>
             : model.calibration && model.calibration.vowels > 1 && <p className="small muted">모음 {model.calibration.vowels}종 · 안정된 발성 구간 {model.calibration.windows}개 반영</p>}
           <div className="actions">
             <button className="button" disabled={!enabled} onClick={props.onPreview}><Volume2 size={16} />모델 소리 듣기</button>

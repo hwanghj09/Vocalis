@@ -3,6 +3,7 @@ import type { FormantGroup, FormantTarget } from './formant-target'
 import { hasHangul, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre, type TimedPhone, type TimbreProfile } from './timbre'
 import type { CalibrationVowel, VowelArticulation } from './vowel-calibration'
+import { plannedPitchScale, type SpeechProsody } from './prosody'
 
 export const CHIMERA_REVISION = '9ce7771455630d616f29a4aa5cf1e152643ddb75'
 export const SYNTH_RATE = 48000
@@ -33,7 +34,7 @@ type Catalog = { neutral: Record<string, number>; articKeys: string[]; vowelTarg
 type Telemetry = { time: number; f0: number; lung: number; areas: number[]; rms: number[]; flow: number[]; glottal: number[] }
 export type Synthesis = { samples: Float32Array<ArrayBuffer>; telemetry: Telemetry[]; voice: Voice; tract: Tract; transfer: Transfer; elapsed: number }
 export type SynthesisMode = 'vowel' | 'ipa' | 'song'
-export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration; timbre?: TimbreProfile; timbreVersion?: number }
+export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration; timbre?: TimbreProfile; timbreVersion?: number; prosody?: SpeechProsody | null }
 
 const FIT_BODIES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
 const FIT_JAWS = [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.48, 0.6]
@@ -184,7 +185,7 @@ export class Chimera {
     return { time: header[10], f0: header[3], lung: header[5], areas: Array.from(view.subarray(0, cells)), rms: Array.from(view.subarray(cells, 2 * cells)), flow: Array.from(view.subarray(2 * cells, 3 * cells)), glottal: Array.from(view.subarray(3 * cells)) }
   }
 
-  speak(voice: Voice, text: string, dictionary = '', progress?: (fraction: number) => void, timbre?: TimbreProfile) {
+  speak(voice: Voice, text: string, dictionary = '', progress?: (fraction: number) => void, timbre?: TimbreProfile, prosody?: SpeechProsody | null) {
     const normalized = normalizeSpeechText(text)
     if (dictionary && !this.dictionaryLoaded) {
       this.call('g2pLoad', { text: dictionary })
@@ -198,6 +199,16 @@ export class Chimera {
       options: { t0: 0.08, body: bodyMix(voice), f0: voice.f0, rate: korean ? 1.03 : 1, accent: korean ? 0.08 : 0.14, englishSpeech: !korean },
     })
     if (plan.end > 40) throw new Error('말할 내용이 깁니다. 문장을 나눠서 다시 시도하세요.')
+    if (prosody) {
+      const pitches = plan.gestures.filter(gesture => gesture.label === 'pitch' && gesture.targets.f0 > 0)
+      const scale = plannedPitchScale(pitches.map(gesture => gesture.targets.f0), prosody)
+      for (const gesture of pitches) {
+        const offset = 12 * scale * Math.log2(gesture.targets.f0 / voice.f0)
+        // Leave room for the sentence-ending rise or fall beyond the speaker's usual range.
+        const bounded = clamp(offset, -prosody.lower - 2.5, prosody.upper + 2.5)
+        gesture.targets.f0 = clamp(voice.f0 * 2 ** (bounded / 12), 60, 600)
+      }
+    }
     const vowels = new Set(plan.segments.filter(segment => segment.kind === 'vowel').map(segment => segment.ipa))
     for (const gesture of plan.gestures) {
       if (!gesture.label || !vowels.has(gesture.label)) continue

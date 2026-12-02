@@ -4,11 +4,11 @@ import { analyze, mean, RATE, spectralDistance } from '../src/engine/analysis'
 import { resample } from '../src/engine/audio'
 import { Chimera, DEFAULT_VOICE, SYNTH_RATE, VOWELS, type Vowel } from '../src/engine/chimera'
 import { calibrateTimbre, estimateReferenceModel, referenceProfile } from '../src/engine/reference-profile'
-import { applySpeechTimbre } from '../src/engine/timbre'
+import { applySpeechTimbre, harmonicEnvelope } from '../src/engine/timbre'
 import { transferVoice } from '../src/engine/voice-transfer'
 
-function peakEq(input: Float32Array, frequency: number, gainDb: number, q: number) {
-  const w = 2 * Math.PI * frequency / SYNTH_RATE
+function peakEq(input: Float32Array, frequency: number, gainDb: number, q: number, rate = SYNTH_RATE) {
+  const w = 2 * Math.PI * frequency / rate
   const a = 10 ** (gainDb / 40), alpha = Math.sin(w) / (2 * q)
   const a0 = 1 + alpha / a, a1 = -2 * Math.cos(w), a2 = 1 - alpha / a
   const b0 = 1 + alpha * a, b1 = a1, b2 = 1 - alpha * a
@@ -83,6 +83,48 @@ describe('recording timbre calibration', async () => {
     if (process.env.VOCALIS_ACCURACY_REPORT) console.log('recorded timbre', JSON.stringify({ tts, conversion, results }))
     expect(tts.after).toBeLessThan(tts.before * 0.9)
     expect(conversion.after).toBeLessThan(conversion.before * 0.9)
+  }, 90_000)
+
+  it('corrects changing spectral coloration within the same vowel', () => {
+    const speakers = [{ body: 0.36, f0: 138, jaw: 0.11, color: 6 }, { body: 0.72, f0: 188, jaw: -0.06, color: -6 }]
+    const errors = speakers.map(({ color, ...properties }) => {
+      const person = { ...DEFAULT_VOICE, ...properties }
+      const render = (voice: typeof person, duration: number) => resample(engine.renderCalibrationVowel(voice, duration), SYNTH_RATE)
+      const targetColor = (samples: Float32Array) => peakEq(peakEq(samples, 2100, color, 0.8, RATE), 3750, -color, 1.1, RATE)
+      const recording = new Float32Array(5 * RATE)
+      for (const [index, vowel] of VOWELS.entries()) recording.set(targetColor(render({ ...person, vowel }, 0.84)), index * RATE)
+      const analysis = analyze(recording)
+      const { observations } = referenceProfile(analysis)
+      const model = estimateReferenceModel(engine, observations, { ...DEFAULT_VOICE, f0: person.f0 })
+      const timbre = calibrateTimbre(engine, recording, analysis, observations, model.voice)
+
+      const vowels: Vowel[] = ['a', 'i', 'o', 'u']
+      const source = new Float32Array(vowels.length * RATE)
+      const target = new Float32Array(source.length)
+      for (const [index, vowel] of vowels.entries()) {
+        const plain = render({ ...DEFAULT_VOICE, body: 0.49, f0: person.f0, vowel }, 0.86)
+        const brighter = peakEq(peakEq(plain, 2400, -13, 0.6, RATE), 3900, 9, 1, RATE)
+        const darker = peakEq(peakEq(plain, 2400, 13, 0.6, RATE), 3900, -9, 1, RATE)
+        source.set(plain.map((_, i) => {
+          const mix = 0.5 + 0.5 * Math.cos(Math.PI * i * 2.3 / RATE + index * 0.4)
+          return mix * brighter[i] + (1 - mix) * darker[i]
+        }), index * RATE)
+        target.set(targetColor(render({ ...person, vowel }, 0.86)), index * RATE)
+      }
+
+      const f0 = analyze(source).f0.value!
+      const converted = transferVoice(engine, source, { ...model.voice, f0 }, undefined, false, timbre).samples
+      expect(converted).toHaveLength(target.length)
+      const frames: number[] = []
+      for (const index of vowels.keys()) for (let at = 0.24; at < 0.65; at += 0.06) {
+        const envelope = (samples: Float32Array) => harmonicEnvelope(samples, RATE, index + at, person.f0)!.slice(2, 39)
+        const truth = envelope(target)
+        frames.push(Math.sqrt(mean(envelope(converted).map((db, band) => (db - truth[band]) ** 2))))
+      }
+      return mean(frames)
+    })
+    if (process.env.VOCALIS_ACCURACY_REPORT) console.log('Local vowel envelope error in dB', JSON.stringify({ errors, mean: mean(errors) }))
+    expect(mean(errors)).toBeLessThan(2.3)
   }, 90_000)
 
   it('applies recorded timbre inside vowels while preserving adjacent consonants and silence', () => {
