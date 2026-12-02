@@ -72,6 +72,6 @@ GitHub에서 **Settings → Pages → Build and deployment → Source → GitHub
 
 `npm run voice-models`는 고정된 OpenVoice V2 ONNX 그래프와 한국어 Mimic 3 VITS 자료의 SHA-256을 확인합니다. 모델의 컨볼루션 가중치를 채널별 8비트로 저장한 뒤 배포 파일에 포함합니다. 배포 파일의 `licenses/`에는 모델과 ONNX Runtime의 라이선스를 넣습니다. [OpenVoice V2](https://github.com/myshell-ai/OpenVoice) · [OpenVoice ONNX 그래프](https://github.com/santiquiroz/port-openvoice-onnx/releases/tag/models-v1.0) · [Mimic 3 한국어 모델](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ko_KO/kss_low)
 
-한국어 음소화에는 eSpeak NG Emscripten 배포본 0.3.5를 독립 모듈로 사용합니다. 배포 파일의 `licenses/espeak-ng.txt`에 라이선스를 포함합니다. [Emscripten 배포본과 빌드 방법](https://github.com/echogarden-project/espeak-ng-emscripten) · [해당 eSpeak NG 소스](https://github.com/echogarden-project/espeak-ng/tree/fork)
+한국어 음소화에는 eSpeak NG Emscripten 배포본 0.3.5를 독립 모듈로 사용합니다. `npm run voice-models`가 고정 리비전의 모듈과 데이터 파일도 해시 확인 후 내려받습니다. 배포 파일의 `licenses/espeak-ng.txt`에 라이선스를 포함합니다. [Emscripten 배포본과 빌드 방법](https://github.com/echogarden-project/espeak-ng-emscripten/tree/ea36b43595facf07f1c5dc487b9f0de3340c1b5e) · [해당 eSpeak NG 소스](https://github.com/echogarden-project/espeak-ng/tree/fork)
 
 연구 방법과 해석 범위는 [연구 방법](docs/research-methods.md)에 기록했습니다. CHIMERA는 [고정 리비전](https://github.com/jamesondh/chimera-vocal-synth/tree/9ce7771455630d616f29a4aa5cf1e152643ddb75)을 빌드하며, 배포 파일에 원본 MIT 라이선스를 포함합니다.

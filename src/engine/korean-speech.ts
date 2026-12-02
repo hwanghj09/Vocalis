@@ -1,6 +1,4 @@
 import { Tensor } from 'onnxruntime-web/wasm'
-import espeakModule from '@echogarden/espeak-ng-emscripten/espeak-ng.js?url'
-import espeakData from '@echogarden/espeak-ng-emscripten/espeak-ng.data?url'
 import { loadVoiceModel } from './voice-runtime'
 
 export const KOREAN_SPEECH_RATE = 22050
@@ -28,8 +26,8 @@ function phonemesFor(text: string, engine: ESpeak, voice: Phonemizer, vocabulary
 }
 
 export async function makeKoreanSpeech(engineUrl: string, text: string, progress?: (fraction: number) => void) {
-  const moduleUrl = new URL(espeakModule, import.meta.url).href
-  const dataUrl = new URL(espeakData, import.meta.url).href
+  const moduleUrl = new URL('../voice-models/espeak-ng.js', engineUrl).href
+  const dataUrl = new URL('../voice-models/espeak-ng.data', engineUrl)
   const { default: create } = await import(/* @vite-ignore */ moduleUrl) as {
     default(options: { getPreloadedPackage: () => ArrayBuffer }): Promise<ESpeak>
   }

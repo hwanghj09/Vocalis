@@ -17,6 +17,11 @@ CONVERTER_SHA = '2bb579392dff2e821fd8bd60ab3758b3cfd30a6c3b1d9b0553eebc99a7b0636
 KOREAN_PACKAGE = 'vits-mimic3-ko_KO-kss_low'
 KOREAN_RELEASE = f'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{KOREAN_PACKAGE}.tar.bz2'
 KOREAN_SHA = 'f015d1d15a52ed00d6fe22757c5ef4a74283c53daf829c838fa5c22616ed789c'
+ESPEAK_RELEASE = 'https://raw.githubusercontent.com/echogarden-project/espeak-ng-emscripten/ea36b43595facf07f1c5dc487b9f0de3340c1b5e/'
+ESPEAK_ASSETS = {
+    'espeak-ng.js': '3502d997af2640e54518a06845776c8507bfeebd8ff75f80176370e35de9896b',
+    'espeak-ng.data': 'f7f8eff5685c709db9dae81e88a0e0556867d60514f7308ae99e0579369397b5',
+}
 OUTPUT = Path(__file__).resolve().parents[1] / 'public' / 'voice-models'
 
 
@@ -81,8 +86,7 @@ if __name__ == '__main__':
                     copyfileobj(source, target)
         korean = work / 'korean_vits_q8.onnx'
         pack_weights(korean_original, korean)
-        speaker.replace(OUTPUT / speaker.name)
-        packed.replace(OUTPUT / packed.name)
-        korean.replace(OUTPUT / korean.name)
-        korean_tokens.replace(OUTPUT / korean_tokens.name)
+        phonemizer = [download(ESPEAK_RELEASE + name, name, sha, work) for name, sha in ESPEAK_ASSETS.items()]
+        for asset in [speaker, packed, korean, korean_tokens, *phonemizer]:
+            asset.replace(OUTPUT / asset.name)
         print('OpenVoice V2 and Korean speech models ready.')
