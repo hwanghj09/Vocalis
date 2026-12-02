@@ -3,6 +3,7 @@ import { analyze, percentile, RATE } from './analysis'
 import { resample } from './audio'
 import { transform } from './fft'
 import { shiftVoicedPitch, voicedRegions } from './pitch-shift'
+import { estimateSpeechProsody } from './prosody'
 import { clamp } from './spectral-envelope'
 import { acceptsTimbreCorrection, meanVoice, refineTimbre, SPEAKER_CHANNELS, SPEAKER_PROFILE_REVISION,
   voiceSimilarity, type SpeakerProfile, type VoiceExample } from './speaker-profile'
@@ -193,15 +194,22 @@ function preservePauses(original: Float32Array, converted: Float32Array<ArrayBuf
   return converted
 }
 
-function changePitch(signal: Float32Array<ArrayBuffer>, steps: number) {
-  if (!steps) return signal
-  const analysis = analyze(resample(signal, MODEL_RATE), signal.length / MODEL_RATE)
-  const ratio = 2 ** (clamp(steps, -12, 12) / 12)
-  return shiftVoicedPitch(signal, analysis.frames, voicedRegions(analysis.frames, signal.length, MODEL_RATE), ratio, MODEL_RATE)
+function changePitch(signal: Float32Array<ArrayBuffer>, steps: number, referenceF0?: number) {
+  const reference = referenceF0 !== undefined && referenceF0 >= 60 && referenceF0 <= 600 ? referenceF0 : undefined
+  if (!steps && reference === undefined) return signal
+  const { frames } = analyze(resample(signal, MODEL_RATE), signal.length / MODEL_RATE)
+  const measured = reference === undefined ? undefined : estimateSpeechProsody(frames)
+  const correction = measured && reference !== undefined ? clamp(0.85 * 12 * Math.log2(reference / measured.f0), -3, 3) : 0
+  const adjustment = clamp(steps, -12, 12) + correction
+  return adjustment
+    ? shiftVoicedPitch(signal, frames, voicedRegions(frames, signal.length, MODEL_RATE), 2 ** (adjustment / 12), MODEL_RATE)
+    : signal
 }
 
+export type VoiceConversionOptions = { calibrate?: boolean; referenceF0?: number }
+
 export async function convertVoice(engineUrl: string, speech: Float32Array, rate: number, target: SpeakerProfile, pitchSteps: number,
-  progress: (fraction: number) => void = () => {}, calibrate = false) {
+  progress: (fraction: number) => void = () => {}, options: VoiceConversionOptions = {}) {
   const input = resample(speech, rate, MODEL_RATE)
   const encoder = await loadVoiceModel(engineUrl, 'openvoice_speaker')
   const total = Math.ceil(input.length / HOP)
@@ -214,7 +222,7 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
       const render = voiceRenderer(converter, input, source, total)
       // Increase the source-to-reference difference modestly to reduce source leakage.
       const baseline = Float32Array.from(target.values, (value, i) => value + 0.3 * (value - source[i]))
-      const probe = calibrate ? await calibrateConversion(encoder, render, input, total, source, target.values, baseline) : undefined
+      const probe = options.calibrate ? await calibrateConversion(encoder, render, input, total, source, target.values, baseline) : undefined
       const timbre = probe?.timbre ?? baseline
       const remaining = probe ? [[0, probe.first], [probe.last, total]] : [[0, total]]
       let processed = 0
@@ -232,7 +240,7 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
     } finally { await converter.release() }
   } finally { await encoder.release() }
 
-  const pitched = changePitch(output.subarray(0, input.length), pitchSteps)
+  const pitched = changePitch(output.subarray(0, input.length), pitchSteps, options.referenceF0)
   const final = new Float32Array(speech.length)
   const resized = resample(pitched, MODEL_RATE, rate)
   final.set(resized.subarray(0, final.length))

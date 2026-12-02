@@ -30,8 +30,16 @@ describe('speaker profile calibration', () => {
     const source = profile(0, 1, 0)
     const before = profile(0.85, 0.1, 0.51)
     expect(acceptsTimbreCorrection(before, profile(0.98, 0.06, 0.15), target, source)).toBe(true)
-    expect(acceptsTimbreCorrection(before, profile(0.94, 0.30, 0.08), target, source)).toBe(false)
+    expect(acceptsTimbreCorrection(before, profile(0.89, 0.43, 0.15), target, source)).toBe(false)
     expect(acceptsTimbreCorrection(before, before, target, source)).toBe(false)
+  })
+
+  it('accepts a strong target match even when some features are shared with the source', () => {
+    const target = profile(1, 0, 0)
+    const source = profile(0.72, 0.69, 0)
+    const before = profile(0.85, -0.22, 0.48)
+    expect(acceptsTimbreCorrection(before, profile(0.94, 0.02, 0.34), target, source)).toBe(true)
+    expect(acceptsTimbreCorrection(before, profile(0.94, 0.29, 0.18), target, source)).toBe(false)
   })
 
   it('limits the compensation when an output embedding differs sharply from the target', () => {

@@ -4,6 +4,7 @@ import { getChimera, SYNTH_RATE, type Voice } from './chimera'
 import { experiment } from './experiments'
 import type { GeneratedVoice, Reply, Request } from './jobs'
 import { cleanRecording } from './noise-reduction'
+import type { VoiceConversionOptions } from './openvoice'
 import { simulate } from './physics'
 import { calibrateTimbre, estimateReferenceModel, referenceProfile } from './reference-profile'
 import { transferVoice } from './voice-transfer'
@@ -24,11 +25,11 @@ async function recordedProfile(wasm: string, reference?: Float32Array, cues?: Re
 }
 
 async function recordedSpeech(wasm: string, samples: Float32Array, rate: number, steps: number | undefined, speaker: SpeakerProfile | undefined,
-  progress: (fraction: number) => void, calibrate = false): Promise<GeneratedVoice | undefined> {
+  progress: (fraction: number) => void, options?: VoiceConversionOptions): Promise<GeneratedVoice | undefined> {
   if (!speaker) return undefined
   try {
     const { convertVoice } = await import('./openvoice')
-    return { samples: await convertVoice(wasm, samples, rate, speaker, steps ?? 0, progress, calibrate), rate, method: 'neural', speaker }
+    return { samples: await convertVoice(wasm, samples, rate, speaker, steps ?? 0, progress, options), rate, method: 'neural', speaker }
   } catch (error) { console.warn('OpenVoice synthesis unavailable', error) }
   return undefined
 }
@@ -56,7 +57,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
         case 'transfer': {
           const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
-          const converted = await recordedSpeech(data.wasm, data.speech, RATE, data.pitchSteps, speaker, progress, true)
+          const converted = await recordedSpeech(data.wasm, data.speech, RATE, data.pitchSteps, speaker, progress, { calibrate: true })
           if (converted) return converted
           const { samples } = transferVoice(await getChimera(data.wasm), data.speech, withPitch(data.voice, data.pitchSteps),
             progress, data.noiseReduced, data.timbre, data.prosody)
@@ -85,7 +86,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
               const { makeKoreanSpeech, KOREAN_SPEECH_RATE } = await import('./korean-speech')
               const spoken = await makeKoreanSpeech(data.wasm, text, fraction => progress(0.27 * fraction))
               const converted = await recordedSpeech(data.wasm, spoken, KOREAN_SPEECH_RATE, data.pitchSteps, speaker,
-                fraction => progress(0.27 + 0.73 * fraction))
+                fraction => progress(0.27 + 0.73 * fraction), { referenceF0: data.prosody?.f0 })
               if (converted) return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
             } catch (error) { console.warn('Korean neural pronunciation unavailable', error) }
           }

@@ -24,9 +24,13 @@ export function refineTimbre(baseline: Float32Array, target: number[], source: n
 }
 
 export function acceptsTimbreCorrection(before: number[], after: number[], target: number[], source: number[]) {
-  const closer = voiceSimilarity(after, target) - voiceSimilarity(before, target)
-  const sourceLeakage = voiceSimilarity(after, source) - voiceSimilarity(before, source)
-  return closer >= 0.012 && closer >= 0.9 * sourceLeakage
+  const targetMatch = voiceSimilarity(after, target)
+  const sourceMatch = voiceSimilarity(after, source)
+  const closer = targetMatch - voiceSimilarity(before, target)
+  const sourceLeakage = sourceMatch - voiceSimilarity(before, source)
+  // Closely related voices can both gain similarity even when the target match is strong.
+  const clearTarget = targetMatch >= 0.92 && targetMatch - sourceMatch >= 0.2 && closer >= 0.06
+  return closer >= 0.012 && (closer >= 0.9 * sourceLeakage || clearTarget)
 }
 
 export function validSpeaker(profile?: SpeakerProfile): profile is SpeakerProfile {
