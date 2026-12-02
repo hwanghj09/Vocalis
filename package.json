@@ -12,6 +12,7 @@
     "test:browser": "node scripts/browser-smoke.mjs"
   },
   "dependencies": {
+    "@shiguredo/rnnoise-wasm": "2025.1.5",
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.85.0",
     "react": "^19.3.1",

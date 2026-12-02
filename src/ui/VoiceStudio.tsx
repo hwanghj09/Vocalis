@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AudioLines, Box, Check, ChevronLeft, ChevronRight, Mic, Square, Trash2, Type, Upload, Volume2 } from 'lucide-react'
+import { ArrowDownToLine, AudioLines, Box, Check, ChevronLeft, ChevronRight, Mic, Square, Trash2, Type, Upload, Volume2 } from 'lucide-react'
 import { RATE } from '../engine/analysis'
 import { MAX_INPUT_SECONDS, MAX_REFERENCE_SECONDS, wav } from '../engine/audio'
 import type { Inverse } from '../engine/chimera'
+import { download } from '../engine/sessions'
 import { MAX_SPEECH_TEXT } from '../engine/speech-text'
 import type { VoiceTransferResult } from '../engine/voice-transfer'
 import { Profile, Tract3D } from './anatomy'
 import { Card, fmt, Player } from './shared'
 
-export type VoiceClip = { blob: Blob; name: string; duration: number }
+export type VoiceClip = { blob: Blob; name: string; duration: number; cleaned?: Blob }
 type Input = {
   clip?: VoiceClip; consent: boolean; recording?: number; enabled: boolean; canStop: boolean
   onConsent: (consent: boolean) => void; onFile: (file: File) => void; onRecord: () => void; onStop: () => void
@@ -42,6 +43,23 @@ function ClipPlayer({ clip, fileName, autoPlay = false }: { clip: VoiceClip; fil
   return <Player blob={clip.blob} duration={clip.duration} label={clip.name} cursor={cursor} onTime={setCursor} fileName={fileName} autoPlay={autoPlay} />
 }
 
+function RecordedClip({ clip, reference }: { clip: VoiceClip; reference: boolean }) {
+  const [original, setOriginal] = useState(false)
+  useEffect(() => setOriginal(false), [clip.blob, clip.cleaned])
+  const cleaned = clip.cleaned
+  if (!cleaned) return <ClipPlayer clip={clip} />
+  return <div className="studio-recorded-clip" role="group" aria-label={reference ? '기준 녹음 음원' : '내용 녹음 음원'}>
+    <div className="actions studio-clip-switch">
+      <button className="button small-button" aria-pressed={!original} onClick={() => setOriginal(false)}>잡음 제거</button>
+      <button className="button small-button" aria-pressed={original} onClick={() => setOriginal(true)}>원본</button>
+    </div>
+    <ClipPlayer key={original ? 'original' : 'cleaned'} clip={original ? clip : { ...clip, blob: cleaned }} />
+    <button className="button small-button" onClick={() => download(`Vocalis-${reference ? 'reference' : 'speech'}-cleaned.wav`, cleaned)}>
+      <ArrowDownToLine size={15} />잡음 제거 WAV 저장
+    </button>
+  </div>
+}
+
 function InputControls({ input, reference = false }: { input: Input; reference?: boolean }) {
   const file = useRef<HTMLInputElement>(null)
   const label = reference ? '기준' : '내용'
@@ -63,7 +81,7 @@ function InputControls({ input, reference = false }: { input: Input; reference?:
           <Square size={15} />{reference ? '녹음 끝내기' : `내용 녹음 종료 · ${fmt(input.recording)}초`}</button>}
       <button className="button" disabled={unavailable} onClick={() => file.current?.click()}><Upload size={15} />{label} 파일 선택</button>
     </div>
-    {input.clip && input.consent && <ClipPlayer clip={input.clip} />}
+    {input.clip && input.consent && <RecordedClip clip={input.clip} reference={reference} />}
   </>
 }
 
@@ -97,7 +115,7 @@ export function VoiceStudio(props: Props) {
       </label>
     </div>}
     <div className="studio-grid">
-      <Card title="1. 내 목소리 녹음" detail="대본을 읽으면 발성 모델을 자동으로 만듭니다." action={<Mic size={19} className="orange-text" />}>
+      <Card title="1. 내 목소리 녹음" detail="배경 잡음을 줄인 녹음으로 발성 모델을 만듭니다." action={<Mic size={19} className="orange-text" />}>
         <div className="panel-body">
           <div className="studio-script" aria-label="녹음 대본">
             <div className="studio-script-heading"><strong>녹음 대본</strong>

@@ -86,7 +86,7 @@ function perturbation(samples: Float32Array, frames: Frame[]) {
   return { jitter: { value: local(periods), support: best / frames.length }, shimmer: { value: local(peaks), support: best / frames.length } }
 }
 
-export function analyze(input: Float32Array, duration = 20, progress?: (fraction: number) => void): Analysis {
+export function analyze(input: Float32Array, duration = 20, progress?: (fraction: number) => void, options?: { averageStableCycles?: boolean }): Analysis {
   const began = performance.now()
   const length = Math.min(input.length, Math.round(duration * RATE))
   if (!Number.isFinite(length) || length < RATE / 2 || !input.subarray(0, length).every(Number.isFinite)) throw new Error('0.5초 이상의 유효한 음성이 필요합니다.')
@@ -141,7 +141,7 @@ export function analyze(input: Float32Array, duration = 20, progress?: (fraction
     const stable = [frames[i - 1]?.f0, frames[i + 1]?.f0].every(neighbor =>
       neighbor != null && Math.abs(neighbor / f0 - 1) < 0.012,
     )
-    frame.formants = estimateFormants(samples, i * HOP, WINDOW, RATE, f0, stable)
+    frame.formants = estimateFormants(samples, i * HOP, WINDOW, RATE, f0, stable, options?.averageStableCycles)
     if (index % 25 === 0) progress?.(0.6 + 0.4 * index / formantFrames.length)
   }
   const f0 = reading(frames.flatMap(frame => frame.f0 ?? []), frames.length)

@@ -10,6 +10,7 @@ import { DEFAULT_VOICE, SYNTH_RATE, VOWELS, type Synthesis, type Voice } from '.
 import { DEFAULT_PHYSICS, EXPERIMENTS, type ExperimentId } from '../engine/experiments'
 import { selectFormantTargets, type FormantTarget } from '../engine/formant-target'
 import type { Jobs, Reply } from '../engine/jobs'
+import { CLEANUP_RATE } from '../engine/noise-reduction'
 import { oscillator, reflection, simulate } from '../engine/physics'
 import type { RecordingCue } from '../engine/reference-profile'
 import { csv, deleteSession, download, listSessions, saveSession, sessionReport, type Session } from '../engine/sessions'
@@ -76,7 +77,10 @@ export default function App() {
   const improvedAnalysis = analysis?.method === ANALYSIS_METHOD
   const observations = useMemo(() => analysis ? selectFormantTargets(analysis, 5, 2) : [], [analysis])
   const target = observations.find(observation => observation.frames >= 3)
-  const inputBlob = useMemo(() => session.original ?? (session.demo && analysis ? wav(demo(session.duration), RATE, true) : undefined), [session.original, session.demo, session.duration, analysis])
+  const cleanedReference = useMemo(() => session.noiseReduced && session.samples ? wav(session.samples, RATE) : undefined,
+    [session.noiseReduced, session.samples])
+  const inputBlob = useMemo(() => cleanedReference ?? session.original ?? (session.demo && analysis ? wav(demo(session.duration), RATE, true) : undefined),
+    [cleanedReference, session.original, session.demo, session.duration, analysis])
   const syntheticBlob = useMemo(() => synthesis && wav(synthesis.samples, SYNTH_RATE, true), [synthesis])
   const reflectionValues = reflection(session.settings.area1, session.settings.area2)
 
@@ -90,7 +94,7 @@ export default function App() {
     setBusy(null)
     setProgress(0)
   }
-  function run<K extends keyof Jobs>(kind: K, title: string, input: Jobs[K]['input'], finish: (result: Jobs[K]['output']) => void) {
+  function run<K extends keyof Jobs>(kind: K, title: string, input: Jobs[K]['input'], finish: (result: Jobs[K]['output']) => void, transfer: Transferable[] = []) {
     stopJob()
     setBusy(title); setIssue(''); setNotice('')
     const worker = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' })
@@ -103,7 +107,7 @@ export default function App() {
       else finish(data.value as Jobs[K]['output'])
     }
     worker.onerror = () => { stopJob(); setIssue('계산 워커를 시작하지 못했습니다.') }
-    worker.postMessage({ kind, wasm: WASM, ...input })
+    worker.postMessage({ kind, wasm: WASM, ...input }, transfer)
   }
 
   useEffect(() => {
@@ -141,21 +145,21 @@ export default function App() {
     if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
     setIssue(''); setNotice(''); setBusy('오디오 디코딩')
     try {
-      const sound = await decode(blob, build ? MAX_REFERENCE_SECONDS : MAX_INPUT_SECONDS)
+      const sound = await decode(blob, build ? MAX_REFERENCE_SECONDS : MAX_INPUT_SECONDS, build ? CLEANUP_RATE : RATE)
       const duration = build ? MAX_INPUT_SECONDS : session.duration
       const updatingModel = build && blob === session.original && !!session.inverse
-      const update = { samples: sound.samples, original: blob, originalDuration: sound.originalDuration, sourceName: name,
+      const update = { original: blob, originalDuration: sound.originalDuration, sourceName: name, recordingCues: cues,
         duration, name: build && session.demo ? '내 목소리' : session.name, demo: false }
       if (!updatingModel) {
         setCursor(0); setPitchSteps(0); clearReferenceOutput()
-        mutate({ ...update, analysis: undefined, inverse: undefined })
+        mutate({ ...update, samples: build ? undefined : sound.samples, noiseReduced: undefined, analysis: undefined, inverse: undefined })
       }
       if (build) {
-        run('voiceModel', '발성 모델 만드는 중', { samples: sound.samples, voice: DEFAULT_VOICE, cues }, result => {
+        run('voiceModel', '잡음 제거 및 발성 모델 만들기', { samples: sound.samples, voice: DEFAULT_VOICE, cues }, result => {
           if (updatingModel && !result.model) { setIssue('모델을 다시 맞추는 데 필요한 안정된 모음을 찾지 못했습니다.'); return }
-          mutate({ ...update, analysis: result.analysis, inverse: result.model })
+          mutate({ ...update, samples: result.samples, noiseReduced: result.noiseReduced, analysis: result.analysis, inverse: result.model })
           clearReferenceOutput()
-        })
+        }, [sound.samples.buffer])
       } else run('analyze', '음향 특징 분석', { samples: sound.samples, duration }, result => mutate({ analysis: result }))
     } catch (error) { setBusy(null); showError(error instanceof DOMException ? new Error('오디오를 디코딩할 수 없습니다. 브라우저에서 지원하는 WAV 또는 다른 형식을 사용하세요.') : error) }
   }
@@ -202,12 +206,15 @@ export default function App() {
     if (!speechConsent) { setIssue('내용 음성 사용 동의를 먼저 확인하세요.'); return }
     setIssue(''); setNotice(''); setBusy('내용 음성 읽는 중')
     try {
-      const { samples } = await decode(blob)
-      setSpeech({ clip: { name, blob, duration: samples.length / RATE }, samples })
-      setConverted(undefined)
+      const sound = await decode(blob, MAX_INPUT_SECONDS, CLEANUP_RATE)
+      run('cleanRecording', '내용 음성 잡음 줄이는 중', { samples: sound.samples }, ({ samples, noiseReduced }) => {
+        setSpeech({ clip: { name, blob, duration: samples.length / RATE, cleaned: noiseReduced ? wav(samples, RATE) : undefined }, samples })
+        setConverted(undefined)
+      }, [sound.samples.buffer])
     } catch (error) {
+      setBusy(null)
       showError(error instanceof DOMException ? new Error('내용 음성 파일을 읽을 수 없습니다. 지원하는 오디오 형식을 선택하세요.') : error)
-    } finally { setBusy(null) }
+    }
   }
 
   function buildModel(observation: FormantTarget) {
@@ -238,7 +245,8 @@ export default function App() {
         navigate(view === 'transfer' ? 'transfer' : 'dashboard')
         setNotice('연구 세션과 저장된 오디오를 삭제했습니다.')
       } else {
-        const clear = (value: Session): Session => ({ ...value, original: undefined, samples: undefined, updated: new Date().toISOString() })
+        const clear = (value: Session): Session => ({ ...value, original: undefined, samples: undefined, noiseReduced: undefined,
+          recordingCues: undefined, updated: new Date().toISOString() })
         const previouslySaved = stored.find(value => value.id === session.id)
         if (previouslySaved) await saveSession(clear(previouslySaved))
         setSession(clear(session)); setCursor(0)
@@ -258,7 +266,8 @@ export default function App() {
 
   const example = () => {
     setCursor(0); clearReferenceOutput()
-    mutate({ demo: true, samples: undefined, original: undefined, originalDuration: 60, sourceName: undefined, analysis: undefined, inverse: undefined })
+    mutate({ demo: true, samples: undefined, original: undefined, originalDuration: 60, sourceName: undefined, noiseReduced: undefined,
+      recordingCues: undefined, analysis: undefined, inverse: undefined })
     run('analyze', '예제 음성 분석', { duration: session.duration }, result => mutate({ analysis: result }))
   }
 
@@ -383,7 +392,7 @@ export default function App() {
     const referenceVoice = model && { ...model.voice, f0: pitch }
     const inputControls = { enabled: canWork, canStop: !!stopRecord.current, onStop: () => stopRecord.current?.() }
     const referenceDuration = Math.min(session.originalDuration ?? analysis?.duration ?? 0, MAX_REFERENCE_SECONDS)
-    const canBuild = canWork && session.consent && !session.demo && !!session.original && !model?.calibration
+    const canBuild = canWork && session.consent && !session.demo && !!session.original && (!model?.calibration || session.noiseReduced === undefined)
       && (!analysis || !!model || observations.length > 0 || referenceDuration > analysis.duration + 0.1)
     return <>
       <header className="studio-heading">
@@ -393,7 +402,7 @@ export default function App() {
       <VoiceStudio
         reference={{
           ...inputControls, consent: session.consent, onConsent: referenceConsent,
-          clip: session.original ? { blob: session.original, name: session.sourceName ?? '기준 음성', duration: referenceDuration } : undefined,
+          clip: session.original ? { blob: session.original, name: session.sourceName ?? '기준 음성', duration: referenceDuration, cleaned: cleanedReference } : undefined,
           recording: recording?.kind === 'reference' ? recording.seconds : undefined,
           onFile: file => void loadAudio(file, file.name, true), onRecord: () => startRecording(true),
         }}
@@ -412,7 +421,7 @@ export default function App() {
         currentId={session.id} models={stored.filter(item => item.consent && !item.demo && item.inverse)
           .map(item => ({ id: item.id, name: item.name + ' · ' + date(item.updated) }))}
         onBuild={() => {
-          if (canBuild && session.original) void loadAudio(session.original, session.sourceName ?? '기준 음성', true)
+          if (canBuild && session.original) void loadAudio(session.original, session.sourceName ?? '기준 음성', true, session.recordingCues)
         }}
         onPreview={() => {
           if (!referenceVoice) return
@@ -429,7 +438,7 @@ export default function App() {
         }}
         onConvert={() => {
           if (!referenceVoice || !speech || !speechConsent) return
-          run('transfer', '내용 음성에 기준 모델 적용', { speech: speech.samples, voice: referenceVoice }, setConverted)
+          run('transfer', '내용 음성에 기준 모델 적용', { speech: speech.samples, voice: referenceVoice, noiseReduced: !!speech.clip.cleaned }, setConverted)
         }}
         onPitch={steps => { setPitchSteps(steps); clearReferenceOutput() }}
         onSave={() => void persist('이 브라우저에 목소리를 저장했습니다.')}

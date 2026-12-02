@@ -74,11 +74,32 @@ function roots(polynomial: Float64Array) {
   return null
 }
 
-function cubic(samples: Float32Array, position: number) {
+export function cubic(samples: Float32Array, position: number) {
   const i = Math.floor(position)
   const t = position - i
   const a = samples[i - 1], b = samples[i], c = samples[i + 1], d = samples[i + 2]
   return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+}
+
+export function alignedCycle(samples: Float32Array, start: number, width: number, expected: number) {
+  const center = Math.round(expected)
+  const radius = 3
+  if (start + center - radius < 2 || start + center + radius + width + 2 > samples.length) return null
+  const scores = new Float64Array(2 * radius + 1)
+  for (let k = 0; k < scores.length; k++) {
+    const delay = center - radius + k
+    let aa = 0, bb = 0, ab = 0
+    for (let i = start; i < start + width; i++) {
+      const a = samples[i], b = samples[i + delay]
+      aa += a * a; bb += b * b; ab += a * b
+    }
+    if (bb > aa * 0.4 && bb < aa * 2.5) scores[k] = ab / Math.sqrt(aa * bb)
+  }
+  const best = scores.indexOf(Math.max(...scores))
+  if (scores[best] < 0.78 || best === 0 || best === scores.length - 1) return null
+  const left = scores[best - 1], right = scores[best + 1], peak = scores[best]
+  const curvature = 2 * (left + right - 2 * peak)
+  return center - radius + best + (curvature ? (left - right) / curvature : 0)
 }
 
 export function hasHarmonicStructure(spectrum: Float64Array, binHz: number, f0: number) {
@@ -119,17 +140,27 @@ function resonantPoles(frame: Float64Array, center: number, rate: number, preEmp
   return resolved.slice(0, 4).map(pole => pole.frequency)
 }
 
-export function estimateFormants(samples: Float32Array, start: number, width: number, rate: number, f0: number, stable: boolean) {
+export function estimateFormants(samples: Float32Array, start: number, width: number, rate: number, f0: number, stable: boolean, averageMore = false) {
   const period = rate / f0
   const canAverage = stable && start >= period + 2 && start + width + period + 2 <= samples.length
   const frame = new Float64Array(width)
+  const shifts: number[] = []
+  if (canAverage) {
+    if (!averageMore) shifts.push(-period, period)
+    else for (const cycle of [-4, -3, -2, -1, 1, 2, 3, 4]) {
+      const shift = alignedCycle(samples, start, width, cycle * period)
+      if (shift !== null) shifts.push(shift)
+    }
+  }
   let sum = 0
   for (let i = 0; i < width; i++) {
     const j = start + i
     const sample = samples[j]
     // Align adjacent cycles when the local F0 is stable. The fractional delay
     // preserves higher harmonics while uncorrelated noise is reduced.
-    frame[i] = canAverage ? (sample + cubic(samples, j - period) + cubic(samples, j + period)) / 3 : sample
+    let total = sample
+    for (const shift of shifts) total += cubic(samples, j + shift)
+    frame[i] = total / (1 + shifts.length)
     sum += frame[i]
   }
   const center = sum / width

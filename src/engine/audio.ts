@@ -52,9 +52,9 @@ export function wav(samples: Float32Array, rate: number, artificial = false) {
   return new Blob([buffer], { type: 'audio/wav' })
 }
 
-export async function decode(blob: Blob, maxSeconds = MAX_INPUT_SECONDS) {
+export async function decode(blob: Blob, maxSeconds = MAX_INPUT_SECONDS, sampleRate = RATE) {
   if (blob.size > 64 * 1024 * 1024 || blob.size < 16) throw new Error('16바이트 이상, 64MB 이하의 오디오 파일을 선택하세요.')
-  const context = new AudioContext()
+  const context = new AudioContext(sampleRate === RATE ? undefined : { sampleRate })
   try {
     const buffer = await context.decodeAudioData(await blob.arrayBuffer())
     if (buffer.duration < 0.5) throw new Error('최소 0.5초 분량의 음성이 필요합니다.')
@@ -64,7 +64,7 @@ export async function decode(blob: Blob, maxSeconds = MAX_INPUT_SECONDS) {
       const channel = buffer.getChannelData(c)
       for (let i = 0; i < length; i++) mono[i] += channel[i] / buffer.numberOfChannels
     }
-    return { samples: resample(mono, buffer.sampleRate), originalDuration: buffer.duration }
+    return { samples: resample(mono, buffer.sampleRate, sampleRate), originalDuration: buffer.duration }
   } finally { await context.close() }
 }
 

@@ -159,10 +159,10 @@ function applyEnvelope(
 }
 
 export function transferVoice(
-  engine: Chimera, speech: Float32Array, target: Voice, progress: (fraction: number) => void = () => {},
+  engine: Chimera, speech: Float32Array, target: Voice, progress: (fraction: number) => void = () => {}, averageStableCycles = false,
 ): VoiceTransferResult {
   if (!Number.isFinite(target.f0) || target.f0 <= 0) throw new Error('기준 목소리의 기본 진동수를 측정할 수 없습니다.')
-  const analysis = analyze(speech, 60, fraction => progress(0.38 * fraction))
+  const analysis = analyze(speech, 60, fraction => progress(0.38 * fraction), { averageStableCycles })
   const input = speech.subarray(0, Math.round(analysis.duration * RATE))
   const regions = voicedRegions(analysis.frames, input.length)
   if (!regions.length || analysis.f0.value === null) {

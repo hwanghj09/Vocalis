@@ -1,11 +1,13 @@
 import { CHIMERA_REVISION, type Inverse, type SynthesisMode, type Voice } from './chimera'
 import type { Analysis } from './analysis'
 import type { Result, Settings } from './experiments'
+import type { RecordingCue } from './reference-profile'
 
 export const VERSION = '0.1.0'
 export type Session = {
   id: string; name: string; created: string; updated: string; consent: boolean; demo: boolean
   original?: Blob; originalDuration?: number; samples?: Float32Array; sourceName?: string
+  noiseReduced?: boolean; recordingCues?: RecordingCue[]
   duration: number; analysis?: Analysis; inverse?: Inverse; voice: Voice; settings: Settings; results: Result[]
   synthesisMode: SynthesisMode; phonemes: string
 }

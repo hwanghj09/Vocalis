@@ -37,6 +37,23 @@ function resonantRecording(pitch, formants, length) {
   return pcmWave(samples.map(sample => 0.6 * sample / peak))
 }
 
+function withHiss(wave, amplitude, lead = 0, tail = 0) {
+  let seed = 1429
+  const length = (wave.length - 44) / 2
+  return pcmWave(Float32Array.from({ length: length + lead + tail }, (_, i) => {
+    const at = i - lead
+    const voice = at >= 0 && at < length ? wave.readInt16LE(44 + 2 * at) / 28000 : 0
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return voice + amplitude * (seed / 2 ** 31 - 1)
+  }))
+}
+
+function prefixPower(wave, frames) {
+  let power = 0
+  for (let i = 0; i < frames; i++) power += wave.readInt16LE(44 + 2 * i) ** 2
+  return power / frames
+}
+
 const url = 'http://127.0.0.1:4173/Vocalis/'
 const fixtures = await mkdtemp(join(tmpdir(), 'vocalis-smoke-'))
 const microphone = join(fixtures, 'reference.wav')
@@ -194,6 +211,13 @@ try {
   await button('내용 음성 지우기').click()
   assert.equal(await button('기준 목소리로 변환').isDisabled(), true)
   assert.equal(await page.getByText('변환된 합성 음성', { exact: true }).count(), 0)
+  const modelAsset = page.waitForResponse(response => /\/rnnoise-[\w-]+\.js$/.test(response.url()) && response.ok())
+  await page.getByLabel('내용 음성 파일', { exact: true }).setInputFiles({
+    name: 'ambient-hiss.wav', mimeType: 'audio/wav', buffer: withHiss(pcmWave(new Float32Array(16000)), 0.14),
+  })
+  await modelAsset
+  await page.getByRole('group', { name: '내용 녹음 음원' }).getByText('ambient-hiss.wav').waitFor()
+  await button('내용 음성 지우기').click()
   await button('목소리 저장').click()
   await page.getByText('이 브라우저에 목소리를 저장했습니다.').waitFor()
   const voices = page.getByRole('combobox', { name: '저장한 목소리' })
@@ -212,8 +236,25 @@ try {
   assert.equal(Number(await referencePlayer.getByRole('slider', { name: '재생 위치' }).getAttribute('max')), 120)
   await nav('Dashboard')
   await page.getByText('120.0 s · 16 kHz · MONO').waitFor()
+
+  await button('새 목소리').click()
+  await page.getByRole('checkbox', { name: /이 목소리로 발성 모델/ }).check()
+  const noisyReference = withHiss(resonantRecording(184, [760, 1400, 2700, 3890], 48000), 0.05, 11200, 6400)
+  await page.getByLabel('기준 음성 파일', { exact: true }).setInputFiles({ name: 'noisy-reference.wav', mimeType: 'audio/wav', buffer: noisyReference })
+  await page.getByText('발성 모델 준비', { exact: true }).waitFor()
+  const recording = page.getByRole('group', { name: '기준 녹음 음원' })
+  const cleaned = recording.getByRole('button', { name: '잡음 제거', exact: true })
+  assert.equal(await cleaned.getAttribute('aria-pressed'), 'true')
+  await recording.getByRole('button', { name: '원본', exact: true }).click()
+  assert.equal(await cleaned.getAttribute('aria-pressed'), 'false')
+  await cleaned.click()
+  const [savedCleanup] = await Promise.all([page.waitForEvent('download'), button('잡음 제거 WAV 저장').click()])
+  assert.equal(savedCleanup.suggestedFilename(), 'Vocalis-reference-cleaned.wav')
+  const cleanupWave = await readFile(await savedCleanup.path())
+  assert.equal(cleanupWave.length, noisyReference.length)
+  assert.ok(prefixPower(cleanupWave, 6000) < 0.25 * prefixPower(noisyReference, 6000))
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: self-paced recording, calibration from audio past 60 seconds, 3D model, Korean/English text, pitch, voice transfer, export, recovery, and mobile.')
+  console.log('Browser smoke passed: self-paced and long recording, noise reduction with original comparison and WAV export, 3D model, speech, pitch, conversion, recovery, and mobile.')
 } finally {
   await browser?.close()
   server.kill()
