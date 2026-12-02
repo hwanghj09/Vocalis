@@ -6,11 +6,12 @@ import type { RecordingCue } from './reference-profile'
 import type { CleanRecording } from './noise-reduction'
 import type { SpeechProsody } from './prosody'
 import type { TimbreProfile } from './timbre'
-import type { SpeakerProfile } from './openvoice'
+import type { SpeakerProfile } from './speaker-profile'
 
 type VoiceInput = { voice: Voice; pitchSteps?: number; timbre?: TimbreProfile; prosody?: SpeechProsody | null; speaker?: SpeakerProfile;
   reference?: Float32Array; cues?: RecordingCue[] }
-export type GeneratedVoice = { samples: Float32Array<ArrayBuffer>; method: 'neural' | 'physical'; speaker?: SpeakerProfile }
+export type GeneratedVoice = { samples: Float32Array<ArrayBuffer>; rate: number; method: 'neural' | 'physical'; speaker?: SpeakerProfile;
+  pronunciation?: 'korean-vits' }
 
 export type Jobs = {
   analyze: { input: { samples?: Float32Array; duration: number }; output: Analysis }

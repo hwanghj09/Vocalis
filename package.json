@@ -13,6 +13,7 @@
     "test:browser": "node scripts/browser-smoke.mjs"
   },
   "dependencies": {
+    "@echogarden/espeak-ng-emscripten": "0.3.5",
     "@shiguredo/rnnoise-wasm": "2025.1.5",
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.85.0",

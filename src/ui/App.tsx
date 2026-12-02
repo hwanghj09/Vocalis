@@ -13,6 +13,7 @@ import type { GeneratedVoice, Jobs, Reply } from '../engine/jobs'
 import { CLEANUP_RATE } from '../engine/noise-reduction'
 import { oscillator, reflection, simulate } from '../engine/physics'
 import type { RecordingCue } from '../engine/reference-profile'
+import { SPEAKER_PROFILE_REVISION } from '../engine/speaker-profile'
 import { VOWEL_CALIBRATION_VERSION } from '../engine/vowel-calibration'
 import { csv, deleteSession, download, listSessions, saveSession, sessionReport, type Session } from '../engine/sessions'
 import { Profile, Tract3D } from './anatomy'
@@ -393,14 +394,16 @@ export default function App() {
     const referenceVoice = model?.voice
     const inputControls = { enabled: canWork, canStop: !!stopRecord.current, onStop: () => stopRecord.current?.() }
     const referenceDuration = Math.min(session.originalDuration ?? analysis?.duration ?? 0, MAX_REFERENCE_SECONDS)
+    const refreshSpeaker = model?.speaker?.revision !== SPEAKER_PROFILE_REVISION
     const canBuild = canWork && session.consent && !session.demo && !!session.original &&
-      (!model?.calibration || model.timbreVersion !== VOWEL_CALIBRATION_VERSION || model.prosody === undefined || !model.speaker || session.noiseReduced === undefined)
+      (!model?.calibration || model.timbreVersion !== VOWEL_CALIBRATION_VERSION || model.prosody === undefined || refreshSpeaker || session.noiseReduced === undefined)
       && (!analysis || !!model || observations.length > 0 || referenceDuration > analysis.duration + 0.1)
     const voiceInput = { pitchSteps, timbre: model?.timbre, prosody: model?.prosody, speaker: model?.speaker,
-      reference: model?.speaker ? undefined : session.samples, cues: session.recordingCues }
-    const resultClip = (result: GeneratedVoice, name: string, rate: number): VoiceClip => {
-      if (model && !model.speaker && result.speaker) mutate({ inverse: { ...model, speaker: result.speaker } })
-      return { blob: wav(result.samples, rate, true), name, duration: result.samples.length / rate, method: result.method }
+      reference: refreshSpeaker ? session.samples : undefined, cues: session.recordingCues }
+    const resultClip = (result: GeneratedVoice, name: string): VoiceClip => {
+      if (model && refreshSpeaker && result.speaker?.revision === SPEAKER_PROFILE_REVISION) mutate({ inverse: { ...model, speaker: result.speaker } })
+      return { blob: wav(result.samples, result.rate, true), name, duration: result.samples.length / result.rate,
+        method: result.method, pronunciation: result.pronunciation }
     }
     return <>
       <header className="studio-heading">
@@ -434,19 +437,19 @@ export default function App() {
         onPreview={() => {
           if (!referenceVoice) return
           run('speak', '기준 목소리로 예시 문장 만드는 중', { ...voiceInput, voice: referenceVoice, text: '안녕하세요. 제 목소리입니다.' },
-            result => setModelAudio(resultClip(result, '기준 모델 합성음', SYNTH_RATE)))
+            result => setModelAudio(resultClip(result, '기준 모델 합성음')))
         }}
         onSpeak={text => {
           if (!referenceVoice) return
           setSpoken(undefined)
           run('speak', '텍스트 음성 만드는 중', { ...voiceInput, text, voice: referenceVoice },
-            result => setSpoken(resultClip(result, '텍스트 합성 음성', SYNTH_RATE)))
+            result => setSpoken(resultClip(result, '텍스트 합성 음성')))
         }}
         onConvert={() => {
           if (!referenceVoice || !speech || !speechConsent) return
           setConverted(undefined)
           run('transfer', '내용 음성에 기준 목소리 적용', { ...voiceInput, speech: speech.samples, voice: referenceVoice,
-            noiseReduced: !!speech.clip.cleaned }, result => setConverted(resultClip(result, '변환된 합성 음성', RATE)))
+            noiseReduced: !!speech.clip.cleaned }, result => setConverted(resultClip(result, '변환된 합성 음성')))
         }}
         onPitch={steps => { setPitchSteps(steps); clearReferenceOutput() }}
         onSave={() => void persist('이 브라우저에 목소리를 저장했습니다.')}

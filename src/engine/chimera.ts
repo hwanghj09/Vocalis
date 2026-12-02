@@ -4,7 +4,7 @@ import { hasHangul, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre, type TimedPhone, type TimbreProfile } from './timbre'
 import type { CalibrationVowel, VowelArticulation } from './vowel-calibration'
 import { plannedPitchScale, type SpeechProsody } from './prosody'
-import type { SpeakerProfile } from './openvoice'
+import type { SpeakerProfile } from './speaker-profile'
 
 export const CHIMERA_REVISION = '9ce7771455630d616f29a4aa5cf1e152643ddb75'
 export const SYNTH_RATE = 48000

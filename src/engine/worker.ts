@@ -10,17 +10,17 @@ import { transferVoice } from './voice-transfer'
 import { hasHangul, hasLatin, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre } from './timbre'
 import { VOWEL_CALIBRATION_VERSION } from './vowel-calibration'
-import type { SpeakerProfile } from './openvoice'
+import { SPEAKER_PROFILE_REVISION, validSpeaker, type SpeakerProfile } from './speaker-profile'
 import type { RecordingCue } from './reference-profile'
 
 async function recordedProfile(wasm: string, reference?: Float32Array, cues?: RecordingCue[], saved?: SpeakerProfile) {
-  if (!saved && !reference) return undefined
+  const previous = validSpeaker(saved) ? saved : undefined
+  if (!reference || previous?.revision === SPEAKER_PROFILE_REVISION) return previous
   try {
-    const { learnSpeaker, validSpeaker } = await import('./openvoice')
-    if (validSpeaker(saved)) return saved
-    if (reference) return await learnSpeaker(wasm, reference, cues?.find(cue => cue.section === 'sentences')?.time)
+    const { learnSpeaker } = await import('./openvoice')
+    return await learnSpeaker(wasm, reference, cues?.find(cue => cue.section === 'sentences')?.time)
   } catch (error) { console.warn('OpenVoice speaker encoding unavailable', error) }
-  return undefined
+  return previous
 }
 
 async function recordedSpeech(wasm: string, samples: Float32Array, rate: number, steps: number | undefined, speaker: SpeakerProfile | undefined,
@@ -28,7 +28,7 @@ async function recordedSpeech(wasm: string, samples: Float32Array, rate: number,
   if (!speaker) return undefined
   try {
     const { convertVoice } = await import('./openvoice')
-    return { samples: await convertVoice(wasm, samples, rate, speaker, steps ?? 0, progress), method: 'neural', speaker }
+    return { samples: await convertVoice(wasm, samples, rate, speaker, steps ?? 0, progress), rate, method: 'neural', speaker }
   } catch (error) { console.warn('OpenVoice synthesis unavailable', error) }
   return undefined
 }
@@ -60,7 +60,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           if (converted) return converted
           const { samples } = transferVoice(await getChimera(data.wasm), data.speech, withPitch(data.voice, data.pitchSteps),
             progress, data.noiseReduced, data.timbre, data.prosody)
-          return { samples, method: 'physical', speaker } satisfies GeneratedVoice
+          return { samples, rate: RATE, method: 'physical', speaker } satisfies GeneratedVoice
         }
         case 'cleanRecording': return cleanRecording(data.samples, progress)
         case 'voiceModel': {
@@ -79,6 +79,16 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         }
         case 'speak': {
           const text = normalizeSpeechText(data.text)
+          const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
+          if (speaker && hasHangul(text) && !hasLatin(text)) {
+            try {
+              const { makeKoreanSpeech, KOREAN_SPEECH_RATE } = await import('./korean-speech')
+              const spoken = await makeKoreanSpeech(data.wasm, text, fraction => progress(0.27 * fraction))
+              const converted = await recordedSpeech(data.wasm, spoken, KOREAN_SPEECH_RATE, data.pitchSteps, speaker,
+                fraction => progress(0.27 + 0.73 * fraction))
+              if (converted) return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
+            } catch (error) { console.warn('Korean neural pronunciation unavailable', error) }
+          }
           const engine = await getChimera(data.wasm)
           let dictionary = ''
           if (!hasHangul(text) || hasLatin(text)) {
@@ -89,7 +99,6 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
               ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
               : new TextDecoder().decode(bytes)
           }
-          const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
           const adjusted = withPitch(data.voice, data.pitchSteps)
           const source = speaker ? data.voice : adjusted
           const samples = engine.speak(source, text, dictionary,
@@ -97,7 +106,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           const converted = await recordedSpeech(data.wasm, samples, SYNTH_RATE, data.pitchSteps, speaker, fraction => progress(0.36 + 0.64 * fraction))
           if (converted) return converted
           const fallback = source === adjusted ? samples : engine.speak(adjusted, text, dictionary, undefined, data.timbre, data.prosody)
-          return { samples: fallback, method: 'physical', speaker } satisfies GeneratedVoice
+          return { samples: fallback, rate: SYNTH_RATE, method: 'physical', speaker } satisfies GeneratedVoice
         }
         case 'experiment': {
           const engine = ['D', 'E', 'G'].includes(data.id) ? await getChimera(data.wasm) : undefined

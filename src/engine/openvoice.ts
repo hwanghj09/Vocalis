@@ -1,11 +1,11 @@
-import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm'
-import ortModule from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url'
-import ortWasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
+import { Tensor, type InferenceSession } from 'onnxruntime-web/wasm'
 import { analyze, percentile, RATE } from './analysis'
 import { resample } from './audio'
 import { transform } from './fft'
 import { shiftVoicedPitch, voicedRegions } from './pitch-shift'
 import { clamp } from './spectral-envelope'
+import { meanVoice, SPEAKER_CHANNELS, SPEAKER_PROFILE_REVISION, type SpeakerProfile, type VoiceExample } from './speaker-profile'
+import { loadVoiceModel } from './voice-runtime'
 
 const MODEL_RATE = 22050
 const FFT_SIZE = 1024
@@ -13,22 +13,7 @@ const HOP = 256
 const BINS = FFT_SIZE / 2 + 1
 const PAD = (FFT_SIZE - HOP) / 2
 const CHANNELS = 192
-const EMBEDDING_SIZE = 256
-const EMBEDDING_VERSION = 'openvoice-v2'
 const HANN = Float64Array.from({ length: FFT_SIZE }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / FFT_SIZE))
-
-export type SpeakerProfile = { version: typeof EMBEDDING_VERSION; values: number[] }
-
-env.wasm.numThreads = 1
-env.wasm.wasmPaths = {
-  mjs: new URL(ortModule, import.meta.url).href,
-  wasm: new URL(ortWasm, import.meta.url).href,
-}
-
-function model(engineUrl: string, name: string) {
-  const url = new URL(`../voice-models/${name}.onnx`, engineUrl)
-  return InferenceSession.create(url.href, { executionProviders: ['wasm'] })
-}
 
 // OpenVoice uses periodic Hann, reflection padding and linear STFT magnitudes.
 function spectrogram(samples: Float32Array, start: number, end: number) {
@@ -59,7 +44,7 @@ function frameLevels(samples: Float32Array, step: number) {
   })
 }
 
-function speakerClips(samples: Float32Array, rate: number) {
+function speakerClips(samples: Float32Array, rate: number, limit = 4) {
   const step = Math.round(rate / 50)
   const rms = frameLevels(samples, step)
   const floor = Math.max(0.0007, 0.055 * percentile(rms, 0.9))
@@ -71,36 +56,32 @@ function speakerClips(samples: Float32Array, rate: number) {
     const last = (active.at(-1)! + 5) * step
     clips.push({ signal: samples.subarray(first, last), weight: Math.sqrt(active.length) })
   }
-  return clips.length <= 4 ? clips : Array.from({ length: 4 }, (_, i) => clips[Math.floor((i + 0.5) * clips.length / 4)])
+  return clips.length <= limit ? clips : Array.from({ length: limit }, (_, i) => clips[Math.floor((i + 0.5) * clips.length / limit)])
 }
 
-async function encodeSpeaker(session: InferenceSession, clips: ReturnType<typeof speakerClips>, rate: number) {
+async function encodeSpeaker(session: InferenceSession, clips: ReturnType<typeof speakerClips>, rate: number, recurring = false) {
   if (!clips.length) throw new Error('녹음에서 목소리 특징을 추출할 수 없습니다.')
-  const combined = Array<number>(EMBEDDING_SIZE).fill(0)
-  const total = clips.reduce((weight, clip) => weight + clip.weight, 0)
+  const examples: VoiceExample[] = []
   for (const { signal, weight } of clips) {
     const clip = rate === MODEL_RATE ? signal : resample(signal, rate, MODEL_RATE)
     const { speaker } = await session.run({ spec: spectrogram(clip, 0, Math.floor(clip.length / HOP)) })
-    const values = speaker.data
-    if (!(values instanceof Float32Array) || values.length !== combined.length || !values.every(Number.isFinite)) {
-      throw new Error('녹음의 화자 특징을 읽을 수 없습니다.')
-    }
-    values.forEach((value, i) => { combined[i] += value * weight / total })
-    speaker.dispose()
+    try {
+      const values = speaker.data
+      if (!(values instanceof Float32Array) || values.length !== SPEAKER_CHANNELS || !values.every(Number.isFinite)) {
+        throw new Error('녹음의 화자 특징을 읽을 수 없습니다.')
+      }
+      examples.push({ values: new Float32Array(values), weight })
+    } finally { speaker.dispose() }
   }
-  return combined
+  return meanVoice(examples, recurring)
 }
 
 export async function learnSpeaker(engineUrl: string, reference: Float32Array, start = 0): Promise<SpeakerProfile> {
-  const marked = start ? speakerClips(reference.subarray(Math.round(start * RATE)), RATE) : []
-  const clips = marked.length ? marked : speakerClips(reference, RATE)
-  const session = await model(engineUrl, 'openvoice_speaker')
-  try { return { version: EMBEDDING_VERSION, values: await encodeSpeaker(session, clips, RATE) } }
+  const marked = start ? speakerClips(reference.subarray(Math.round(start * RATE)), RATE, 6) : []
+  const clips = marked.length ? marked : speakerClips(reference, RATE, 6)
+  const session = await loadVoiceModel(engineUrl, 'openvoice_speaker')
+  try { return { version: 'openvoice-v2', revision: SPEAKER_PROFILE_REVISION, values: await encodeSpeaker(session, clips, RATE, true) } }
   finally { await session.release() }
-}
-
-export function validSpeaker(profile?: SpeakerProfile) {
-  return profile?.version === EMBEDDING_VERSION && profile.values.length === EMBEDDING_SIZE && profile.values.every(Number.isFinite)
 }
 
 function latentNoise(frames: number) {
@@ -151,20 +132,20 @@ function changePitch(signal: Float32Array<ArrayBuffer>, steps: number) {
 export async function convertVoice(engineUrl: string, speech: Float32Array, rate: number, target: SpeakerProfile, pitchSteps: number,
   progress: (fraction: number) => void = () => {}) {
   const input = resample(speech, rate, MODEL_RATE)
-  const encoder = await model(engineUrl, 'openvoice_speaker')
+  const encoder = await loadVoiceModel(engineUrl, 'openvoice_speaker')
   let source: number[]
   try { source = await encodeSpeaker(encoder, speakerClips(input, MODEL_RATE), MODEL_RATE) }
   finally { await encoder.release() }
 
   progress(0.13)
-  const converter = await model(engineUrl, 'openvoice_converter_q8')
+  const converter = await loadVoiceModel(engineUrl, 'openvoice_converter_q8')
   const total = Math.ceil(input.length / HOP)
   const output = new Float32Array(total * HOP)
   const noise = latentNoise(total)
-  const sourceTensor = new Tensor('float32', Float32Array.from(source), [1, EMBEDDING_SIZE, 1])
+  const sourceTensor = new Tensor('float32', Float32Array.from(source), [1, SPEAKER_CHANNELS, 1])
   // A modest increase in the source-to-reference difference reduces source timbre leakage.
   const timbre = Float32Array.from(target.values, (value, i) => value + 0.3 * (value - source[i]))
-  const targetTensor = new Tensor('float32', timbre, [1, EMBEDDING_SIZE, 1])
+  const targetTensor = new Tensor('float32', timbre, [1, SPEAKER_CHANNELS, 1])
   try {
     const size = 384, context = 64
     for (let first = 0; first < total; first += size) {

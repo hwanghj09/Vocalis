@@ -1,6 +1,6 @@
 # Vocalis
 
-Vocalis는 목소리를 녹음해 3D 발성 모델을 만들고, 원하는 문장이나 다른 녹음을 그 목소리로 들려주는 웹 앱입니다. CHIMERA는 3D 성도 모델과 텍스트의 발음을 만들고, OpenVoice V2는 기준 녹음에서 추출한 화자 특징으로 음색을 바꿉니다. 두 엔진 모두 브라우저에서 실행합니다.
+Vocalis는 목소리를 녹음해 3D 발성 모델을 만들고, 원하는 문장이나 다른 녹음을 그 목소리로 들려주는 웹 앱입니다. 한국어 텍스트는 한국어를 학습한 발음 모델로 읽고, OpenVoice V2가 기준 녹음에서 측정한 화자의 음색을 적용합니다. CHIMERA는 3D 성도와 물리 합성에 사용합니다. 모든 계산은 브라우저에서 실행합니다.
 
 ## 내 목소리로 말하기
 
@@ -10,7 +10,7 @@ Vocalis는 목소리를 녹음해 3D 발성 모델을 만들고, 원하는 문�
 
 기준 음성과 내용 음성에서 잡음을 줄인 뒤 **원본**과 **잡음 제거**로 들어보고, 정제한 음성을 WAV로 저장할 수 있습니다. 예전에 저장한 목소리에 기준 녹음이 있으면 생성할 때 화자 특징을 자동으로 추가합니다. **녹음으로 모델 다시 맞추기**로도 갱신할 수 있습니다.
 
-텍스트는 180자까지 입력할 수 있습니다. 녹음 따라 말하기는 최대 60초의 발화를 같은 길이로 변환하고, 원래 쉼 구간을 유지합니다. 결과에 **녹음 기반 합성** 또는 **물리 모델 합성**을 표시합니다. 브라우저가 녹음 기반 엔진을 실행할 수 없으면 물리 모델을 사용합니다. 첫 생성에 필요한 모델과 실행 파일은 약 50 MB이며, 처리 시간은 기기와 음성 길이에 따라 달라집니다. 내용 음성과 변환 결과는 열린 세션의 메모리에 보관합니다. 기준 모델은 **목소리 저장**으로 다시 불러올 수 있습니다.
+텍스트는 180자까지 입력할 수 있습니다. 녹음 따라 말하기는 최대 60초의 발화를 같은 길이로 변환하고, 원래 쉼 구간을 유지합니다. 결과에 **녹음 기반 합성** 또는 **물리 모델 합성**을 표시합니다. 브라우저가 녹음 기반 엔진을 실행할 수 없으면 물리 모델을 사용합니다. 첫 한국어 생성은 모델과 실행 파일 약 90 MB를 필요에 따라 불러오며, 녹음 변환은 약 50 MB를 사용합니다. 처리 시간은 기기와 음성 길이에 따라 달라집니다. 내용 음성과 변환 결과는 열린 세션의 메모리에 보관합니다. 기준 모델은 **목소리 저장**으로 다시 불러올 수 있습니다.
 
 ## 웹 개발
 
@@ -70,6 +70,8 @@ python -m pytest research
 
 GitHub에서 **Settings → Pages → Build and deployment → Source → GitHub Actions**를 선택하면 `Vocalis CI and Pages` 워크플로가 `main`을 검증한 후 Pages에 게시합니다. 처음 활성화한 뒤 **Actions → Vocalis CI and Pages → Run workflow**로 다시 실행할 수 있습니다. 프로젝트 경로 배포를 위해 JS, CSS, 워커와 WASM을 상대 경로로 번들링합니다.
 
-`npm run voice-models`는 고정된 OpenVoice V2 ONNX 그래프의 SHA-256을 확인합니다. 변환 모델의 가중치를 채널별 8비트로 저장한 뒤 배포 파일에 포함합니다. 배포 파일의 `licenses/`에는 모델과 ONNX Runtime의 라이선스를 넣습니다. [OpenVoice V2](https://github.com/myshell-ai/OpenVoice) · [ONNX 그래프](https://github.com/santiquiroz/port-openvoice-onnx/releases/tag/models-v1.0)
+`npm run voice-models`는 고정된 OpenVoice V2 ONNX 그래프와 한국어 Mimic 3 VITS 자료의 SHA-256을 확인합니다. 모델의 컨볼루션 가중치를 채널별 8비트로 저장한 뒤 배포 파일에 포함합니다. 배포 파일의 `licenses/`에는 모델과 ONNX Runtime의 라이선스를 넣습니다. [OpenVoice V2](https://github.com/myshell-ai/OpenVoice) · [OpenVoice ONNX 그래프](https://github.com/santiquiroz/port-openvoice-onnx/releases/tag/models-v1.0) · [Mimic 3 한국어 모델](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ko_KO/kss_low)
+
+한국어 음소화에는 eSpeak NG Emscripten 배포본 0.3.5를 독립 모듈로 사용합니다. 배포 파일의 `licenses/espeak-ng.txt`에 라이선스를 포함합니다. [Emscripten 배포본과 빌드 방법](https://github.com/echogarden-project/espeak-ng-emscripten) · [해당 eSpeak NG 소스](https://github.com/echogarden-project/espeak-ng/tree/fork)
 
 연구 방법과 해석 범위는 [연구 방법](docs/research-methods.md)에 기록했습니다. CHIMERA는 [고정 리비전](https://github.com/jamesondh/chimera-vocal-synth/tree/9ce7771455630d616f29a4aa5cf1e152643ddb75)을 빌드하며, 배포 파일에 원본 MIT 라이선스를 포함합니다.

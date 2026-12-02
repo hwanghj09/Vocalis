@@ -190,8 +190,10 @@ try {
   await button('텍스트 음성 만들기').click()
   await page.getByText('텍스트 합성 음성', { exact: true }).waitFor()
   await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
+  assert.equal(await page.locator('.studio-result').getAttribute('data-pronunciation'), 'korean-vits')
   const [spoken] = await Promise.all([page.waitForEvent('download'), button('WAV 저장').click()])
   assert.equal(spoken.suggestedFilename(), 'Vocalis-spoken-synthetic-voice.wav')
+  assert.equal((await readFile(await spoken.path())).readUInt32LE(24), 22050)
   await message.fill('Good morning. This is my voice.')
   const dictionary = page.waitForResponse(response => response.url().endsWith('/engine/cmudict.txt.gz') && response.ok())
   await button('텍스트 음성 만들기').click()
@@ -199,6 +201,7 @@ try {
   await page.getByText('텍스트 음성 만드는 중').waitFor({ state: 'hidden' })
   assert.deepEqual(await page.getByRole('alert').allInnerTexts(), [])
   await page.getByText('텍스트 합성 음성', { exact: true }).waitFor()
+  assert.equal(await page.locator('.studio-result').getAttribute('data-pronunciation'), null)
   await button('녹음 따라 말하기').click()
   assert.equal(await button('내용 파일 선택').isDisabled(), true)
   assert.equal(await button('기준 목소리로 변환').isDisabled(), true)
@@ -238,7 +241,7 @@ try {
   await page.getByText('녹음 음색 모델 준비', { exact: true }).waitFor()
   await learnedTimbre.waitFor()
 
-  // Previous releases stored the reference recording and physical model without an OpenVoice profile.
+  // Previous releases stored the speaker profile without the newer reference calibration.
   await page.evaluate(id => new Promise((resolve, reject) => {
     const request = indexedDB.open('vocalis-lab', 1)
     request.onerror = () => reject(request.error)
@@ -249,7 +252,7 @@ try {
       const load = sessions.get(id)
       load.onsuccess = () => {
         const saved = load.result
-        delete saved.inverse.speaker
+        delete saved.inverse.speaker.revision
         sessions.put(saved)
       }
       transaction.oncomplete = () => { database.close(); resolve() }
@@ -262,7 +265,9 @@ try {
   await message.fill('안녕하세요.')
   await button('텍스트 음성 만들기').click()
   await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
+  assert.equal(await page.locator('.studio-result').getAttribute('data-pronunciation'), 'korean-vits')
   await page.getByText('녹음 음색 모델 준비', { exact: true }).waitFor()
+  await button('녹음으로 모델 다시 맞추기').waitFor({ state: 'hidden' })
 
   await button('새 목소리').click()
   await page.getByRole('checkbox', { name: /이 목소리로 발성 모델/ }).check()

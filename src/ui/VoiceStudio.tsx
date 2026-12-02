@@ -9,7 +9,8 @@ import { RECORDING_VOWELS } from '../engine/vowel-calibration'
 import { Profile, Tract3D } from './anatomy'
 import { Card, fmt, Player } from './shared'
 
-export type VoiceClip = { blob: Blob; name: string; duration: number; cleaned?: Blob; method?: GeneratedVoice['method'] }
+export type VoiceClip = { blob: Blob; name: string; duration: number; cleaned?: Blob; method?: GeneratedVoice['method'];
+  pronunciation?: GeneratedVoice['pronunciation'] }
 type Input = {
   clip?: VoiceClip; consent: boolean; recording?: number; enabled: boolean; canStop: boolean
   onConsent: (consent: boolean) => void; onFile: (file: File) => void; onRecord: () => void; onStop: () => void
@@ -172,7 +173,7 @@ export function VoiceStudio(props: Props) {
             {speech.clip && <button className="button danger" disabled={!enabled} onClick={props.onClearSpeech}><Trash2 size={15} />내용 음성 지우기</button>}
             <button className="button primary full" disabled={!model || !enabled || !speech.clip || !speech.consent} onClick={props.onConvert}><AudioLines size={17} />기준 목소리로 변환</button>
           </>}
-          {rendered && <div className="studio-result">
+          {rendered && <div className="studio-result" data-pronunciation={rendered.pronunciation}>
             <span className="chip orange-text">{rendered.method === 'neural' ? '녹음 기반 합성' : '물리 모델 합성'}</span>
             <ClipPlayer clip={rendered} fileName={mode === 'text' ? 'Vocalis-spoken-synthetic-voice.wav' : 'Vocalis-converted-synthetic-voice.wav'} />
           </div>}

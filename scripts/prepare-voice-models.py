@@ -1,8 +1,9 @@
-"""Prepare the pinned OpenVoice V2 ONNX models for browser delivery."""
+"""Prepare the pinned speaker conversion and Korean speech models."""
 
 import hashlib
 from pathlib import Path
 from shutil import copyfileobj
+from tarfile import open as open_tar
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
@@ -13,12 +14,15 @@ from onnx import helper, numpy_helper
 RELEASE = 'https://github.com/santiquiroz/port-openvoice-onnx/releases/download/models-v1.0/'
 SPEAKER_SHA = 'f1fc0df76c84f705eb085e7ac73eda6946970db4c60fc475cb339d0ef8f38ffc'
 CONVERTER_SHA = '2bb579392dff2e821fd8bd60ab3758b3cfd30a6c3b1d9b0553eebc99a7b06361'
+KOREAN_PACKAGE = 'vits-mimic3-ko_KO-kss_low'
+KOREAN_RELEASE = f'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{KOREAN_PACKAGE}.tar.bz2'
+KOREAN_SHA = 'f015d1d15a52ed00d6fe22757c5ef4a74283c53daf829c838fa5c22616ed789c'
 OUTPUT = Path(__file__).resolve().parents[1] / 'public' / 'voice-models'
 
 
-def download(name, sha, directory):
+def download(url, name, sha, directory):
     output = directory / name
-    with urlopen(RELEASE + name, timeout=45) as response, output.open('wb') as file:
+    with urlopen(url, timeout=45) as response, output.open('wb') as file:
         copyfileobj(response, file)
     with output.open('rb') as file:
         if hashlib.file_digest(file, 'sha256').hexdigest() != sha:
@@ -26,7 +30,7 @@ def download(name, sha, directory):
     return output
 
 
-def pack_converter(source, output):
+def pack_weights(source, output):
     # Store convolution kernels as per-channel int8. Dequantize them to FP32
     # inside ONNX so the converter can use the same CPU/WASM operators.
     model = onnx.load(source)
@@ -52,6 +56,9 @@ def pack_converter(source, output):
         ])
         graph.node.append(helper.make_node('DequantizeLinear', [name + '.q8', name + '.scale', name + '.zero'], [name], axis=0))
     graph.node.extend(original_nodes)
+    for index, node in enumerate(graph.node):
+        if node.op_type == 'RandomNormalLike' and all(attribute.name != 'seed' for attribute in node.attribute):
+            node.attribute.append(helper.make_attribute('seed', float(2026 + index)))
     onnx.checker.check_model(model)
     onnx.save(model, output)
 
@@ -60,10 +67,22 @@ if __name__ == '__main__':
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=OUTPUT) as directory:
         work = Path(directory)
-        speaker = download('openvoice_speaker.onnx', SPEAKER_SHA, work)
-        converter = download('openvoice_converter.onnx', CONVERTER_SHA, work)
+        speaker = download(RELEASE + 'openvoice_speaker.onnx', 'openvoice_speaker.onnx', SPEAKER_SHA, work)
+        converter = download(RELEASE + 'openvoice_converter.onnx', 'openvoice_converter.onnx', CONVERTER_SHA, work)
         packed = work / 'openvoice_converter_q8.onnx'
-        pack_converter(converter, packed)
+        pack_weights(converter, packed)
+        korean_archive = download(KOREAN_RELEASE, 'korean-voice.tar.bz2', KOREAN_SHA, work)
+        korean_original = work / 'korean-voice.onnx'
+        korean_tokens = work / 'korean_vits_tokens.txt'
+        with open_tar(korean_archive, 'r:bz2') as archive:
+            for name, output in [('ko_KO-kss_low.onnx', korean_original), ('tokens.txt', korean_tokens)]:
+                member = archive.getmember(f'{KOREAN_PACKAGE}/{name}')
+                with archive.extractfile(member) as source, output.open('wb') as target:
+                    copyfileobj(source, target)
+        korean = work / 'korean_vits_q8.onnx'
+        pack_weights(korean_original, korean)
         speaker.replace(OUTPUT / speaker.name)
         packed.replace(OUTPUT / packed.name)
-        print(f'OpenVoice V2 models ready ({(OUTPUT / packed.name).stat().st_size / 1024 ** 2:.1f} MiB converter).')
+        korean.replace(OUTPUT / korean.name)
+        korean_tokens.replace(OUTPUT / korean_tokens.name)
+        print('OpenVoice V2 and Korean speech models ready.')
