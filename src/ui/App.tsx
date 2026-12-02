@@ -13,6 +13,7 @@ import type { Jobs, Reply } from '../engine/jobs'
 import { CLEANUP_RATE } from '../engine/noise-reduction'
 import { oscillator, reflection, simulate } from '../engine/physics'
 import type { RecordingCue } from '../engine/reference-profile'
+import { VOWEL_CALIBRATION_VERSION } from '../engine/vowel-calibration'
 import { csv, deleteSession, download, listSessions, saveSession, sessionReport, type Session } from '../engine/sessions'
 import { Profile, Tract3D } from './anatomy'
 import { Plot, Spectrogram, Wave } from './charts'
@@ -185,7 +186,7 @@ export default function App() {
 
   function startRecording(build = false) {
     if (!session.consent) { setIssue('먼저 음성 사용 동의를 확인하세요.'); return }
-    recordingGuide.current = build ? { time: 0, cues: [{ time: 0, section: 'vowels' }] } : null
+    recordingGuide.current = build ? { time: 0, cues: [{ time: 0, section: 'vowels', vowelGuide: true }] } : null
     setPromptLine(0)
     void capture('reference', build ? MAX_REFERENCE_SECONDS : session.duration, blob => {
       const cues = recordingGuide.current?.cues
@@ -198,7 +199,7 @@ export default function App() {
     const guide = recordingGuide.current
     if (!guide || !stopRecord.current) return
     const section = line === 0 ? 'vowels' : 'sentences'
-    if (guide.cues.at(-1)?.section !== section) guide.cues.push({ time: guide.time, section })
+    if (guide.cues.at(-1)?.section !== section) guide.cues.push({ time: guide.time, section, vowelGuide: section === 'vowels' ? true : undefined })
     setPromptLine(line)
   }
 
@@ -393,7 +394,7 @@ export default function App() {
     const inputControls = { enabled: canWork, canStop: !!stopRecord.current, onStop: () => stopRecord.current?.() }
     const referenceDuration = Math.min(session.originalDuration ?? analysis?.duration ?? 0, MAX_REFERENCE_SECONDS)
     const canBuild = canWork && session.consent && !session.demo && !!session.original &&
-      (!model?.calibration || !model.timbre || session.noiseReduced === undefined)
+      (!model?.calibration || model.timbreVersion !== VOWEL_CALIBRATION_VERSION || session.noiseReduced === undefined)
       && (!analysis || !!model || observations.length > 0 || referenceDuration > analysis.duration + 0.1)
     return <>
       <header className="studio-heading">

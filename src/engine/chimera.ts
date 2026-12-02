@@ -2,12 +2,14 @@ import { mean } from './analysis'
 import type { FormantGroup, FormantTarget } from './formant-target'
 import { hasHangul, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre, type TimedPhone, type TimbreProfile } from './timbre'
+import type { CalibrationVowel, VowelArticulation } from './vowel-calibration'
 
 export const CHIMERA_REVISION = '9ce7771455630d616f29a4aa5cf1e152643ddb75'
 export const SYNTH_RATE = 48000
 export const VOWELS = ['a', 'i', 'u', 'e', 'o'] as const
 export type Vowel = typeof VOWELS[number]
 export type Voice = { body: number; vowel: Vowel; f0: number; pressure: number; nasal: number; jaw: number }
+export type CalibrationVoice = Omit<Voice, 'vowel'> & { vowel: CalibrationVowel }
 export const DEFAULT_VOICE: Voice = { body: 0.2, vowel: 'a', f0: 145, pressure: 7.2, nasal: 0, jaw: 0 }
 export type Point = { x: number; y: number }
 export type Tract = {
@@ -31,7 +33,7 @@ type Catalog = { neutral: Record<string, number>; articKeys: string[]; vowelTarg
 type Telemetry = { time: number; f0: number; lung: number; areas: number[]; rms: number[]; flow: number[]; glottal: number[] }
 export type Synthesis = { samples: Float32Array<ArrayBuffer>; telemetry: Telemetry[]; voice: Voice; tract: Tract; transfer: Transfer; elapsed: number }
 export type SynthesisMode = 'vowel' | 'ipa' | 'song'
-export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration; timbre?: TimbreProfile }
+export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration; timbre?: TimbreProfile; timbreVersion?: number }
 
 const FIT_BODIES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
 const FIT_JAWS = [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.48, 0.6]
@@ -41,7 +43,7 @@ const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(
 const fitBody = (value: number) => Math.round(clamp(value, 0, 1) * 1000) / 1000
 const fitJaw = (value: number) => Math.round(clamp(value, -0.5, 0.6) * 1000) / 1000
 const formantRmse = (predicted: number[], observed: number[]) => Math.sqrt(mean(predicted.map((value, i) => (value - observed[i]) ** 2)))
-const bodyMix = (voice: Voice) => ({ female: voice.body, child: 0 })
+const bodyMix = (voice: CalibrationVoice) => ({ female: voice.body, child: 0 })
 let loading: Promise<Chimera> | undefined
 export function getChimera(url: string) {
   loading ??= (async () => {
@@ -81,7 +83,7 @@ export class Chimera {
     return out
   }
 
-  private articulation(voice: Voice) {
+  private articulation(voice: CalibrationVoice, adjustment?: VowelArticulation) {
     const { neutral, vowelTargets, articKeys } = this.catalog
     const left = vowelTargets.male[voice.vowel]?.artic
     const right = vowelTargets.female[voice.vowel]?.artic
@@ -89,19 +91,63 @@ export class Chimera {
     const settings = Object.fromEntries(articKeys.map(key => [key, (left[key] ?? neutral[key]) * (1 - voice.body) + (right[key] ?? neutral[key]) * voice.body]))
     settings.velum = voice.nasal
     settings.jaw = clamp(settings.jaw + voice.jaw, 0.12, 3)
+    if (adjustment) {
+      settings.jaw = clamp(settings.jaw + adjustment.jaw, 0.12, 3)
+      settings.tbX = clamp(settings.tbX + adjustment.tongue, 1, 12)
+    }
     return settings
   }
 
-  private withModel<T>(voice: Voice, read: (args: ModelArgs) => T) {
+  private withModel<T>(voice: CalibrationVoice, read: (args: ModelArgs) => T, adjustment?: VowelArticulation) {
     const { model } = this.call<{ model: number }>('model', { sampleRate: SYNTH_RATE, body: bodyMix(voice) })
-    try { return read({ model, artic: this.articulation(voice) }) }
+    try { return read({ model, artic: this.articulation(voice, adjustment) }) }
     finally { this.call('dropModel', { model }) }
   }
 
-  geometry(voice: Voice) {
+  geometry(voice: CalibrationVoice, adjustment?: VowelArticulation) {
     return this.withModel(voice, args => ({
       tract: this.call<Tract>('frame', args), transfer: this.call<Transfer>('transfer', args),
-    }))
+    }), adjustment)
+  }
+
+  fitVowelArticulation(voice: CalibrationVoice, target: number[]): VowelArticulation | undefined {
+    if (target.length < 2) return undefined
+    return this.withModel(voice, ({ model, artic }) => {
+      const tones = target.slice(0, 3)
+      const scale = [65, 100, 190]
+      const cache = new Map<string, number>()
+      const score = ({ jaw, tongue }: VowelArticulation) => {
+        const key = `${jaw}:${tongue}`
+        const previous = cache.get(key)
+        if (previous !== undefined) return previous
+        const { formants } = this.call<Transfer>('transfer', { model, artic: {
+          ...artic, jaw: clamp(artic.jaw + jaw, 0.12, 3), tbX: clamp(artic.tbX + tongue, 1, 12),
+        } })
+        const distance = formants.length < tones.length ? Infinity : tones.reduce((sum, hz, i) => {
+          const error = ((formants[i] - hz) / Math.max(scale[i], hz * 0.042, voice.f0 * 0.32)) ** 2
+          return sum + (i === 2 ? 0.4 * Math.min(4, error) : error)
+        }, 0)
+        const value = distance + 0.12 * (jaw / 0.45) ** 2 + 0.12 * (tongue / 0.78) ** 2
+        cache.set(key, value)
+        return value
+      }
+      let best = { jaw: 0, tongue: 0 }
+      const baseline = score(best)
+      if (!Number.isFinite(baseline) || baseline < 0.12) return undefined
+      let loss = baseline
+      for (const step of [1, 0.5, 0.25, 0.125]) {
+        const center = best
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+          const next = {
+            jaw: Math.round(1000 * clamp(center.jaw + 0.24 * step * y, -0.45, 0.45)) / 1000,
+            tongue: Math.round(1000 * clamp(center.tongue + 0.42 * step * x, -0.78, 0.78)) / 1000,
+          }
+          const value = score(next)
+          if (value < loss) { best = next; loss = value }
+        }
+      }
+      return baseline - loss >= Math.max(0.08, 0.20 * baseline) ? best : undefined
+    })
   }
 
   private modelFormants(voice: Voice) {
@@ -154,8 +200,13 @@ export class Chimera {
     if (plan.end > 40) throw new Error('말할 내용이 깁니다. 문장을 나눠서 다시 시도하세요.')
     const vowels = new Set(plan.segments.filter(segment => segment.kind === 'vowel').map(segment => segment.ipa))
     for (const gesture of plan.gestures) {
-      if (gesture.label && vowels.has(gesture.label) && Number.isFinite(gesture.targets.jaw)) {
-        gesture.targets.jaw = clamp(gesture.targets.jaw + voice.jaw * 0.65, 0.12, 3)
+      if (!gesture.label || !vowels.has(gesture.label)) continue
+      const adjustment = timbre?.find(entry => entry.vowel === gesture.label)?.articulation
+      if (Number.isFinite(gesture.targets.jaw)) {
+        gesture.targets.jaw = clamp(gesture.targets.jaw + voice.jaw * 0.65 + (adjustment?.jaw ?? 0), 0.12, 3)
+      }
+      if (adjustment && Number.isFinite(gesture.targets.tbX)) {
+        gesture.targets.tbX = clamp(gesture.targets.tbX + adjustment.tongue, 1, 12)
       }
     }
     const samples = this.render(voice, 'ipa', '', 2, { plan,
@@ -177,13 +228,18 @@ export class Chimera {
     })
   }
 
-  synthesize(voice: Voice, mode: SynthesisMode = 'vowel', text = 'ma mi mu', seconds = 2): Synthesis {
-    return this.render(voice, mode, text, seconds)
+  synthesize(voice: Voice, mode: SynthesisMode = 'vowel', text = 'ma mi mu', seconds = 2, adjustment?: VowelArticulation): Synthesis {
+    return this.render(voice, mode, text, seconds, undefined, adjustment)
   }
 
-  private render(voice: Voice, mode: SynthesisMode, text: string, seconds: number, speech?: { plan: SpeechPlan; progress?: (fraction: number) => void }): Synthesis {
+  renderCalibrationVowel(voice: CalibrationVoice, seconds = 0.74, adjustment?: VowelArticulation) {
+    return this.render(voice, 'vowel', '', seconds, undefined, adjustment).samples
+  }
+
+  private render<V extends CalibrationVoice>(voice: V, mode: SynthesisMode, text: string, seconds: number,
+    speech?: { plan: SpeechPlan; progress?: (fraction: number) => void }, adjustment?: VowelArticulation) {
     const start = performance.now()
-    const { tract, transfer } = this.geometry(voice)
+    const { tract, transfer } = this.geometry(voice, adjustment)
     const e = this.exports
     const handle = e.engine_new(SYNTH_RATE)
     let out: Float32Array<ArrayBuffer>
@@ -193,7 +249,7 @@ export class Chimera {
       const pointer = e.engine_values(handle)
       const values = new Float64Array(e.memory.buffer, pointer, 32)
       values.fill(NaN)
-      const artic = this.articulation(voice)
+      const artic = this.articulation(voice, adjustment)
       this.catalog.articKeys.forEach((key, i) => { values[i] = artic[key] })
       e.engine_set_artic(handle, 1)
       const source = new Float64Array(e.memory.buffer, e.engine_values(handle), 32)

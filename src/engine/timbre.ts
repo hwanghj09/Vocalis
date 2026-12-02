@@ -1,13 +1,16 @@
-import { mean, median, powerSpectrum, RATE, type Analysis } from './analysis'
-import type { Vowel } from './chimera'
+import { mean, median, percentile, powerSpectrum, RATE, type Analysis } from './analysis'
 import type { FormantTarget } from './formant-target'
 import { clamp, envelopeFftSize, shapeVoicedSpectrum } from './spectral-envelope'
+import type { CalibrationVowel, VowelArticulation } from './vowel-calibration'
 
 const BAND_STEP = 125
 const BANDS = Array.from({ length: 49 }, (_, i) => BAND_STEP * (i + 1))
-export type VowelTemplate = { vowel: Vowel; formants: number[] }
-type MeasuredVowel = { vowel: Vowel; envelopeDb: number[]; windows: number }
-export type TimbreProfile = (MeasuredVowel & { correctionDb: number[] })[]
+export type VowelTemplate = { vowel: CalibrationVowel; formants: number[] }
+export type VowelObservation = FormantTarget & { guidedVowel?: CalibrationVowel }
+type MeasuredVowel = VowelTemplate & { envelopeDb: number[]; windows: number; f0: number; guided: boolean }
+export type TimbreProfile = (Pick<MeasuredVowel, 'vowel' | 'envelopeDb' | 'windows'> & {
+  correctionDb: number[]; formants?: number[]; articulation?: VowelArticulation
+})[]
 export type TimedPhone = { ipa: string; kind: string; t0: number; t1: number }
 
 // Sample the harmonic peaks in a window whose width depends on the measured F0.
@@ -52,18 +55,25 @@ export function medianEnvelope(envelopes: number[][]) {
   return normalizeEnvelope(BANDS.map((_, i) => median(envelopes.map(envelope => envelope[i]))))
 }
 
+export function vowelDistance(formants: number[], template: number[]) {
+  if (formants.length < 2 || template.length < 2) return Infinity
+  const distance = (Math.log2(formants[0] / template[0]) / 0.27) ** 2 + (Math.log2(formants[1] / template[1]) / 0.25) ** 2
+  const third = formants[2] && template[2] ? Math.min(3, (Math.log2(formants[2] / template[2]) / 0.25) ** 2) : 0
+  return distance + 0.25 * third
+}
+
 export function measureVowelEnvelopes(
-  input: Float32Array, analysis: Analysis, observations: FormantTarget[], templates: VowelTemplate[],
+  input: Float32Array, analysis: Analysis, observations: VowelObservation[], templates: VowelTemplate[],
 ): MeasuredVowel[] {
-  const measured = new Map<Vowel, number[][]>()
+  const measured = new Map<CalibrationVowel, { observation: VowelObservation; envelope: number[] }[]>()
   for (const observation of observations) {
-    const [f1, f2] = observation.frequencies
-    const ranked = templates.filter(template => template.formants.length >= 2).map(template => ({
-      vowel: template.vowel, distance: (Math.log2(f1 / template.formants[0]) / 0.27) ** 2
-        + (Math.log2(f2 / template.formants[1]) / 0.25) ** 2,
+    const ranked = templates.map(template => ({
+      vowel: template.vowel, distance: vowelDistance(observation.frequencies, template.formants),
     })).sort((a, b) => a.distance - b.distance)
     const best = ranked[0]
-    if (!best || best.distance > 2.8 || (ranked[1]?.distance ?? Infinity) < best.distance + 0.3) continue
+    const vowel = observation.guidedVowel ?? (best && best.distance <= 2.8 && (ranked[1]?.distance ?? Infinity) >= best.distance + 0.3
+      ? best.vowel : undefined)
+    if (!vowel) continue
 
     const stable = analysis.frames.filter(frame => frame.time >= observation.start + 0.019 && frame.time <= observation.end - 0.019
       && frame.f0 !== null && (frame.hnr ?? 0) >= 7 && Math.abs(Math.log2(frame.f0 / observation.f0)) < 0.12)
@@ -73,11 +83,22 @@ export function measureVowelEnvelopes(
       return harmonicEnvelope(input, RATE, frame.time, frame.f0!)
     }).filter(envelope => envelope !== undefined)
     if (envelopes.length < 2) continue
-    const examples = measured.get(best.vowel) ?? []
-    examples.push(medianEnvelope(envelopes))
-    measured.set(best.vowel, examples)
+    const examples = measured.get(vowel) ?? []
+    examples.push({ observation, envelope: medianEnvelope(envelopes) })
+    measured.set(vowel, examples)
   }
-  return [...measured].map(([vowel, examples]) => ({ vowel, envelopeDb: medianEnvelope(examples), windows: examples.length }))
+  return [...measured].map(([vowel, examples]) => {
+    const guides = examples.filter(example => example.observation.guidedVowel === vowel)
+    const support = guides.length ? guides : examples
+    const formants = [0, 1].map(band => median(support.map(example => example.observation.frequencies[band])))
+    const third = support.flatMap(example => example.observation.frequencies[2] ?? [])
+    if (third.length >= Math.ceil(0.7 * support.length) && percentile(third, 0.9) - percentile(third, 0.1) <= 210) {
+      const f3 = median(third)
+      if (f3 > formants[1] + 120) formants.push(f3)
+    }
+    return { vowel, formants, envelopeDb: medianEnvelope(support.map(example => example.envelope)), windows: support.length,
+      f0: median(support.map(example => example.observation.f0)), guided: guides.length > 0 }
+  })
 }
 
 export function correctionCurve(target: number[], baseline: number[]) {
@@ -98,7 +119,7 @@ export function sharedTimbreCorrection(profile: TimbreProfile) {
   return common.map((_, i) => mean(common.slice(Math.max(0, i - 4), i + 5)))
 }
 
-const CLOSE_VOWELS: Partial<Record<string, Vowel>> = { ɑ: 'a', ɐ: 'a', æ: 'e', ɛ: 'e', ɪ: 'i', ʊ: 'u', ɔ: 'o' }
+const CLOSE_VOWELS: Partial<Record<string, CalibrationVowel>> = { ɑ: 'a', ɐ: 'a', æ: 'e', ɛ: 'e', ɪ: 'i', ʊ: 'u', ɔ: 'o' }
 function vowelCorrection(phone: string, profile: TimbreProfile, shared?: number[]) {
   const base = CLOSE_VOWELS[phone] ?? phone
   const entry = profile.find(item => item.vowel === base)

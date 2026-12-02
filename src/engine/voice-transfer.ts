@@ -3,7 +3,7 @@ import { type Chimera, DEFAULT_VOICE, type Inverse, type Voice, VOWELS } from '.
 import { selectFormantTargets, type FormantTarget } from './formant-target'
 import { preserveBriefUnvoicedSounds, shiftVoicedPitch, voicedRegions, type VoicedRegion } from './pitch-shift'
 import { clamp, envelopeFftSize, shapeVoicedSpectrum } from './spectral-envelope'
-import { bandCorrection, correctionCurve, measureVowelEnvelopes, sharedTimbreCorrection, type TimbreProfile } from './timbre'
+import { bandCorrection, correctionCurve, measureVowelEnvelopes, sharedTimbreCorrection, vowelDistance, type TimbreProfile } from './timbre'
 
 const SIZE = envelopeFftSize(RATE)
 
@@ -60,17 +60,18 @@ function sampledResponse(transfer: Transfer) {
 
 function vowelResponses(engine: Chimera, source: Voice, target: Voice, input: Float32Array, analysis: ReturnType<typeof analyze>,
   observations: FormantTarget[], timbre?: TimbreProfile): Response[] {
-  const templates = VOWELS.map(vowel => ({ vowel, response: engine.geometry({ ...source, vowel }).transfer }))
+  const vowels = [...new Set([...VOWELS, ...(timbre?.map(entry => entry.vowel) ?? [])])]
+  const templates = vowels.map(vowel => ({ vowel, response: engine.geometry({ ...source, vowel }).transfer }))
   const measuredSource = timbre?.length
     ? measureVowelEnvelopes(input, analysis, observations, templates.map(({ vowel, response }) => ({ vowel, formants: response.formants }))) : []
   const shared = timbre && sharedTimbreCorrection(timbre)
   return templates.map(({ vowel, response: from }) => {
-    const to = engine.geometry({ ...target, vowel }).transfer
+    const targetVowel = timbre?.find(entry => entry.vowel === vowel)
+    const sourceVowel = measuredSource.find(entry => entry.vowel === vowel)
+    const to = engine.geometry({ ...target, vowel }, targetVowel?.articulation).transfer
     const sourceDb = sampledResponse(from)
     const difference = sampledResponse(to).map((db, i) => db - sourceDb[i])
     const baseline = median(Array.from(difference.subarray(26, 257)))
-    const targetVowel = timbre?.find(entry => entry.vowel === vowel)
-    const sourceVowel = measuredSource.find(entry => entry.vowel === vowel)
     const measuredRatio = targetVowel && sourceVowel ? correctionCurve(targetVowel.envelopeDb, sourceVowel.envelopeDb) : undefined
     const measuredWeight = targetVowel && sourceVowel ? Math.min(0.92, 0.70 + 0.08 * Math.min(targetVowel.windows, sourceVowel.windows)) : 0
     // Smooth the ratio so the model corrects the envelope across harmonics
@@ -90,14 +91,15 @@ function vowelResponses(engine: Chimera, source: Voice, target: Voice, input: Fl
       const residual = targetVowel ? 0.75 * bandCorrection(targetVowel.correctionDb, hz) : shared ? 0.45 * bandCorrection(shared, hz) : 0
       return reveal * clamp(physical + residual, -14, 14)
     })
-    return { formants: from.formants, gainDb }
+    return { formants: targetVowel?.formants && sourceVowel ? sourceVowel.formants : from.formants, gainDb }
   })
 }
 
-function weightsFor(responses: Response[], formants: number[]) {
+function weightsFor(responses: Response[], formants: number[], measured: boolean) {
   if (formants.length < 2) return responses.map(() => 1 / responses.length)
-  const distances = responses.map(response => Math.log2(formants[0] / (response.formants[0] ?? 550)) ** 2
-    + Math.log2(formants[1] / (response.formants[1] ?? 1500)) ** 2)
+  const distances = responses.map(response => measured && response.formants.length >= 2
+    ? 0.16 * vowelDistance(formants, response.formants)
+    : Math.log2(formants[0] / (response.formants[0] ?? 550)) ** 2 + Math.log2(formants[1] / (response.formants[1] ?? 1500)) ** 2)
   const nearest = Math.min(...distances)
   const weights = distances.map(distance => Math.exp(-7 * (distance - nearest)))
   const total = weights.reduce((sum, weight) => sum + weight, 0)
@@ -125,9 +127,10 @@ export function transferVoice(
     throw new Error('내용 음성에서 이어지는 유성 발화를 찾지 못했습니다. 한 사람이 말한 녹음으로 다시 시도하세요.')
   }
   const sourceF0 = median(regions.flatMap(region => analysis.frames.slice(region.firstFrame, region.lastFrame + 1).map(frame => frame.f0!)))
-  const observations = selectFormantTargets(analysis, 4, 2)
+  const measured = timbre?.some(entry => entry.formants) ?? false
+  const observations = selectFormantTargets(analysis, measured ? 7 : 4, 2)
   const neutral = { ...DEFAULT_VOICE, f0: sourceF0 }
-  const estimate = observations.length ? estimateTransferModel(engine, observations, neutral, fraction => progress(0.38 + 0.19 * fraction)) : undefined
+  const estimate = observations.length ? estimateTransferModel(engine, observations.slice(0, 4), neutral, fraction => progress(0.38 + 0.19 * fraction)) : undefined
   const estimatedSource = !!estimate && estimate.best.rmse <= 180
   const sourceVoice = estimatedSource ? estimate.voice : neutral
   const pitchRatio = clamp(target.f0 / sourceF0, 0.55, 1.9)
@@ -136,7 +139,7 @@ export function transferVoice(
   const responses = vowelResponses(engine, sourceVoice, target, input, analysis, observations, timbre)
   const gains = new Float64Array(SIZE / 2 + 1)
   const samples = shapeVoicedSpectrum(shifted, RATE, regions, (center, region) => {
-    const weights = weightsFor(responses, nearbyFormants(analysis.frames, regions[region], center))
+    const weights = weightsFor(responses, nearbyFormants(analysis.frames, regions[region], center), measured)
     for (let bin = 0; bin < gains.length; bin++) {
       const db = responses.reduce((total, response, i) => total + weights[i] * response.gainDb[bin], 0)
       gains[bin] = 10 ** (db / 20)

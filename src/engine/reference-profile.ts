@@ -1,12 +1,14 @@
 import { median, percentile, RATE, type Analysis, type Frame } from './analysis'
 import { resample } from './audio'
-import { SYNTH_RATE, VOWELS, type Chimera, type Voice } from './chimera'
+import { SYNTH_RATE, type CalibrationVoice, type Chimera, type Voice } from './chimera'
 import { selectFormantTargets, similarVowels, type FormantGroup, type FormantTarget } from './formant-target'
 import { estimatePitch, pitchSignal } from './pitch'
-import { correctionCurve, harmonicEnvelope, measureVowelEnvelopes, medianEnvelope, type TimbreProfile } from './timbre'
+import { correctionCurve, harmonicEnvelope, measureVowelEnvelopes, medianEnvelope, vowelDistance,
+  type TimbreProfile, type VowelObservation, type VowelTemplate } from './timbre'
+import { RECORDING_VOWELS, type VowelArticulation } from './vowel-calibration'
 import { estimateTransferModel } from './voice-transfer'
 
-export type RecordingCue = { time: number; section: 'vowels' | 'sentences' }
+export type RecordingCue = { time: number; section: 'vowels' | 'sentences'; vowelGuide?: true }
 
 function observationsAcrossRecording(analysis: Analysis, frames: Frame[], perWindow: number, minimumFrames: number) {
   // Sample each part of a take so long held vowels at the start cannot crowd out the rest.
@@ -81,21 +83,77 @@ export function estimateReferenceModel(engine: Chimera, observations: FormantTar
   return { ...fitted, calibration: { windows: 1, vowels: 1 } }
 }
 
-export function calibrateTimbre(engine: Chimera, samples: Float32Array, analysis: Analysis, observations: FormantTarget[], voice: Voice,
-  progress?: (fraction: number) => void): TimbreProfile {
-  const templates = VOWELS.map(vowel => ({ vowel, formants: engine.geometry({ ...voice, vowel }).transfer.formants }))
-  const measured = measureVowelEnvelopes(samples, analysis, observations, templates)
-  return measured.flatMap((entry, index) => {
-    const raw = engine.synthesize({ ...voice, vowel: entry.vowel }, 'vowel', '', 0.74).samples
-    const baseline = resample(raw, SYNTH_RATE)
-    const filtered = pitchSignal(baseline)
-    const envelopes = [0.28, 0.36, 0.44, 0.52].flatMap(time => {
-      const start = Math.round((time - 0.02) * RATE)
-      const estimate = estimatePitch(filtered.subarray(start / 2, start / 2 + 320), baseline.subarray(start, start + 640))
-      const envelope = harmonicEnvelope(baseline, RATE, time, estimate?.frequency ?? voice.f0)
-      return envelope ? [envelope] : []
+function guidedObservations(analysis: Analysis, cues: RecordingCue[], templates: VowelTemplate[]): VowelObservation[] {
+  return cues.flatMap((cue, index) => {
+    if (cue.section !== 'vowels' || !cue.vowelGuide) return []
+    const end = Math.min(analysis.duration, cues[index + 1]?.time ?? cue.time + 21)
+    const voiced = analysis.frames.filter(frame => frame.time >= cue.time && frame.time < end && frame.f0 !== null && (frame.hnr ?? 0) >= 7)
+    const runs: Frame[][] = []
+    for (const frame of voiced) {
+      const run = runs.at(-1)
+      if (!run || frame.time - run.at(-1)!.time >= 0.16) runs.push([frame])
+      else run.push(frame)
+    }
+    const held = runs.filter(run => run.length >= 16 && run.at(-1)!.time - run[0].time >= 0.36 && run.at(-1)!.time - run[0].time <= 4)
+      .flatMap(run => selectFormantTargets({ ...analysis, frames: run }, 1, 4))
+    if (held.length < 5 || held.length > templates.length) return []
+
+    const distances = held.map(observation => templates.map(template => vowelDistance(observation.frequencies, template.formants)))
+    const paths: { slots: number[]; cost: number }[] = []
+    const visit = (slots: number[], next: number, cost: number) => {
+      if (slots.length === held.length) { paths.push({ slots, cost }); return }
+      for (let i = next; i <= templates.length - held.length + slots.length; i++) {
+        visit([...slots, i], i + 1, cost + Math.min(8, distances[slots.length][i]))
+      }
+    }
+    visit([], 0, 0)
+    paths.sort((a, b) => a.cost - b.cost)
+    const { slots, cost } = paths[0]
+    const plausible = paths.filter(path => path.cost <= cost + 0.5)
+    // Missing prompts can be skipped. Ambiguous slots keep the acoustic-only match.
+    const matched = held.flatMap((observation, i) => {
+      const slot = slots[i]
+      return distances[i][slot] <= 5.8 && plausible.every(path => path.slots[i] === slot)
+        ? [{ ...observation, guidedVowel: templates[slot].vowel }] : []
     })
+    return matched.length >= Math.max(5, held.length - 1) ? matched : []
+  })
+}
+
+function renderedEnvelope(engine: Chimera, voice: CalibrationVoice, articulation?: VowelArticulation) {
+  let baseline: Float32Array
+  try { baseline = resample(engine.renderCalibrationVowel(voice, 0.74, articulation), SYNTH_RATE) }
+  catch { return undefined }
+  const filtered = pitchSignal(baseline)
+  const envelopes = [0.28, 0.36, 0.44, 0.52].flatMap(time => {
+    const start = Math.round((time - 0.02) * RATE)
+    const estimate = estimatePitch(filtered.subarray(start / 2, start / 2 + 320), baseline.subarray(start, start + 640))
+    if (!estimate || estimate.hnr < 4 || Math.abs(Math.log2(estimate.frequency / voice.f0)) > 0.28) return []
+    const envelope = harmonicEnvelope(baseline, RATE, time, estimate.frequency)
+    return envelope ? [envelope] : []
+  })
+  return envelopes.length >= 2 ? medianEnvelope(envelopes) : undefined
+}
+
+export function calibrateTimbre(engine: Chimera, samples: Float32Array, analysis: Analysis, observations: FormantTarget[], voice: Voice,
+  progress?: (fraction: number) => void, cues: RecordingCue[] = []): TimbreProfile {
+  const templates = RECORDING_VOWELS.map(({ vowel }) => ({ vowel, formants: engine.geometry({ ...voice, vowel }).transfer.formants }))
+  const available: VowelObservation[] = guidedObservations(analysis, cues, templates)
+  const extra = observationsAcrossRecording(analysis, analysis.frames, RECORDING_VOWELS.length, 3)
+  for (const observation of [...observations, ...extra]) {
+    if (available.every(existing => observation.start >= existing.end || observation.end <= existing.start)) available.push(observation)
+  }
+  const measured = measureVowelEnvelopes(samples, analysis, available, templates)
+  return measured.flatMap((entry, index) => {
+    const vowelVoice = { ...voice, vowel: entry.vowel, f0: entry.f0 }
+    let articulation = entry.guided || entry.windows >= 2 ? engine.fitVowelArticulation(vowelVoice, entry.formants) : undefined
+    let baseline = renderedEnvelope(engine, vowelVoice, articulation)
+    if (!baseline && articulation) {
+      articulation = undefined
+      baseline = renderedEnvelope(engine, vowelVoice)
+    }
     progress?.((index + 1) / measured.length)
-    return envelopes.length ? [{ ...entry, correctionDb: correctionCurve(entry.envelopeDb, medianEnvelope(envelopes)) }] : []
+    return baseline ? [{ vowel: entry.vowel, envelopeDb: entry.envelopeDb, windows: entry.windows, formants: entry.formants,
+      articulation, correctionDb: correctionCurve(entry.envelopeDb, baseline) }] : []
   })
 }

@@ -9,6 +9,7 @@ import { calibrateTimbre, estimateReferenceModel, referenceProfile } from './ref
 import { transferVoice } from './voice-transfer'
 import { hasHangul, hasLatin, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre } from './timbre'
+import { VOWEL_CALIBRATION_VERSION } from './vowel-calibration'
 
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
   const send = (message: Reply, transfer: Transferable[] = []) => self.postMessage(message, { transfer })
@@ -19,7 +20,8 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'analyze': return analyze(data.samples ?? demo(), data.duration, progress)
         case 'physics': return simulate(data.length / 100, data.cells, data.area1, data.area1, data.loss)
         case 'synthesize': {
-          const result = (await getChimera(data.wasm)).synthesize(data.voice, data.mode, data.text)
+          const adjustment = data.mode === 'vowel' ? data.timbre?.find(entry => entry.vowel === data.voice.vowel)?.articulation : undefined
+          const result = (await getChimera(data.wasm)).synthesize(data.voice, data.mode, data.text, undefined, adjustment)
           if (data.mode === 'vowel' && data.timbre?.length) {
             result.samples = applySpeechTimbre(result.samples, SYNTH_RATE,
               [{ ipa: data.voice.vowel, kind: 'vowel', t0: 0, t1: result.samples.length / SYNTH_RATE }], data.timbre, progress)
@@ -39,8 +41,8 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           const fit = estimateReferenceModel(engine, observations, { ...data.voice, f0: f0 ?? observations[0].f0 },
             fraction => progress(0.68 + 0.24 * fraction))
           const timbre = calibrateTimbre(engine, recording.samples, analysis, observations, fit.voice,
-            fraction => progress(0.92 + 0.08 * fraction))
-          return { ...recording, analysis, model: { ...fit, timbre } }
+            fraction => progress(0.92 + 0.08 * fraction), data.cues)
+          return { ...recording, analysis, model: { ...fit, timbre, timbreVersion: VOWEL_CALIBRATION_VERSION } }
         }
         case 'speak': {
           const text = normalizeSpeechText(data.text)

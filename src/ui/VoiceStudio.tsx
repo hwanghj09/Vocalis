@@ -6,6 +6,7 @@ import type { Inverse } from '../engine/chimera'
 import { download } from '../engine/sessions'
 import { MAX_SPEECH_TEXT } from '../engine/speech-text'
 import type { VoiceTransferResult } from '../engine/voice-transfer'
+import { RECORDING_VOWELS } from '../engine/vowel-calibration'
 import { Profile, Tract3D } from './anatomy'
 import { Card, fmt, Player } from './shared'
 
@@ -24,7 +25,7 @@ type Props = {
 }
 
 const SCRIPT = [
-  '아—, 에—, 이—, 오—, 우—.',
+  RECORDING_VOWELS.map(({ name }) => name + '—').join(', ') + '.',
   '안녕하세요. 오늘은 제 목소리를 만들어 봅니다.',
   '바람이 부는 오후, 따뜻한 차를 마시며 창밖을 바라봅니다.',
   '오늘 하루도 기분 좋은 일만 가득하길 바랍니다.',
@@ -121,7 +122,7 @@ export function VoiceStudio(props: Props) {
             <div className="studio-script-heading"><strong>녹음 대본</strong>
               {reference.recording === undefined ? <small>최대 {MAX_REFERENCE_SECONDS}초</small>
                 : <output role="timer" aria-label="녹음 시간">{fmt(reference.recording)}초</output>}</div>
-            <p className="small muted">조용한 곳에서 첫 줄의 모음은 각각 1–2초씩, 문장은 평소 속도로 읽으세요. 40–90초를 권장합니다.</p>
+            <p className="small muted">첫 줄의 모음을 1–2초씩 내고 사이에 잠깐 쉬세요. 문장은 평소 속도로 읽으세요. 40–90초를 권장합니다.</p>
             <div className="studio-script-lines" ref={script} role="region" aria-label="대본 문장" tabIndex={0}>
               {SCRIPT.map((line, index) => <p key={line} aria-current={promptLine === index ? 'step' : undefined}
                 className={'script-line' + (promptLine === index ? ' current' : '')}>{line}</p>)}
