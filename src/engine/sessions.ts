@@ -39,8 +39,9 @@ export const saveSession = (session: Session) => transaction('readwrite', store 
 export const deleteSession = (id: string) => transaction('readwrite', store => store.delete(id))
 
 export function sessionReport(session: Session) {
-  const { original, samples, ...data } = session
-  return { ...data, inputAudioIncluded: false, originalStoredLocally: Boolean(original), analysisSamplesStoredLocally: Boolean(samples),
+  const { original, samples, inverse, ...data } = session
+  return { ...data, inverse: inverse && { ...inverse, speaker: undefined },
+    inputAudioIncluded: false, originalStoredLocally: Boolean(original), analysisSamplesStoredLocally: Boolean(samples),
     version: VERSION, chimeraRevision: CHIMERA_REVISION, userAgent: navigator.userAgent, seed: 2026 }
 }
 

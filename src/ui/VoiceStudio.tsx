@@ -1,23 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDownToLine, AudioLines, Box, Check, ChevronLeft, ChevronRight, Mic, Square, Trash2, Type, Upload, Volume2 } from 'lucide-react'
-import { RATE } from '../engine/analysis'
-import { MAX_INPUT_SECONDS, MAX_REFERENCE_SECONDS, wav } from '../engine/audio'
+import { MAX_INPUT_SECONDS, MAX_REFERENCE_SECONDS } from '../engine/audio'
 import type { Inverse } from '../engine/chimera'
+import type { GeneratedVoice } from '../engine/jobs'
 import { download } from '../engine/sessions'
 import { MAX_SPEECH_TEXT } from '../engine/speech-text'
-import type { VoiceTransferResult } from '../engine/voice-transfer'
 import { RECORDING_VOWELS } from '../engine/vowel-calibration'
 import { Profile, Tract3D } from './anatomy'
 import { Card, fmt, Player } from './shared'
 
-export type VoiceClip = { blob: Blob; name: string; duration: number; cleaned?: Blob }
+export type VoiceClip = { blob: Blob; name: string; duration: number; cleaned?: Blob; method?: GeneratedVoice['method'] }
 type Input = {
   clip?: VoiceClip; consent: boolean; recording?: number; enabled: boolean; canStop: boolean
   onConsent: (consent: boolean) => void; onFile: (file: File) => void; onRecord: () => void; onStop: () => void
 }
 type Props = {
   reference: Input; speech: Input; model?: Inverse; pitch: number; pitchSteps: number
-  preview?: VoiceClip; spoken?: VoiceClip; converted?: VoiceTransferResult; enabled: boolean; canBuild: boolean
+  preview?: VoiceClip; spoken?: VoiceClip; converted?: VoiceClip; enabled: boolean; canBuild: boolean
   promptLine?: number; onPromptLine: (line: number) => void
   models: { id: string; name: string }[]; currentId: string
   onBuild: () => void; onPreview: () => void; onSpeak: (text: string) => void; onConvert: () => void
@@ -101,10 +100,7 @@ export function VoiceStudio(props: Props) {
       list.scrollTop = line.offsetTop + line.offsetHeight - list.clientHeight
     }
   }, [promptLine])
-  const convertedClip = useMemo(() => converted && ({
-    blob: wav(converted.samples, RATE, true), name: '변환된 합성 음성', duration: converted.samples.length / RATE,
-  }), [converted])
-  const rendered = mode === 'text' ? spoken : convertedClip
+  const rendered = mode === 'text' ? spoken : converted
 
   return <>
     {props.models.length > 0 && <div className="studio-library">
@@ -143,6 +139,7 @@ export function VoiceStudio(props: Props) {
         {model ? <div className="panel-body">
           <div className="studio-model">{section ? <Profile tract={model.tract} /> : <Tract3D tract={model.tract} />}</div>
           <p className="valid-note"><Check size={14} />발성 모델 준비</p>
+          {model.speaker && <p className="small muted">녹음 음색 모델 준비</p>}
           {model.timbre?.length ? <p className="small muted">녹음 음색 반영 · 모음 {model.timbre.length}종{model.prosody && ' · 말할 때의 음높이 변화 반영'}</p>
             : model.calibration && model.calibration.vowels > 1 && <p className="small muted">모음 {model.calibration.vowels}종 · 안정된 발성 구간 {model.calibration.windows}개 반영</p>}
           <div className="actions">
@@ -150,7 +147,7 @@ export function VoiceStudio(props: Props) {
             <button className="button" onClick={() => setSection(value => !value)}>{section ? '3D 보기' : '측면 단면'}</button>
             <button className="button" disabled={!enabled} onClick={props.onSave}>목소리 저장</button>
           </div>
-          {preview && <ClipPlayer clip={preview} autoPlay />}
+          {preview && <><p className="small muted">{preview.method === 'neural' ? '녹음 기반 합성' : '물리 모델 합성'}</p><ClipPlayer clip={preview} autoPlay /></>}
           {model.calibration?.vowels === 1 && <p className="small muted">다른 모음도 또렷하게 발음하면 여러 구간으로 목소리를 맞출 수 있습니다.</p>}
         </div> : <div className="studio-model-empty" aria-hidden="true"><Box size={42} /></div>}
       </Card>
@@ -176,7 +173,7 @@ export function VoiceStudio(props: Props) {
             <button className="button primary full" disabled={!model || !enabled || !speech.clip || !speech.consent} onClick={props.onConvert}><AudioLines size={17} />기준 목소리로 변환</button>
           </>}
           {rendered && <div className="studio-result">
-            <span className="chip orange-text">합성 음성</span>
+            <span className="chip orange-text">{rendered.method === 'neural' ? '녹음 기반 합성' : '물리 모델 합성'}</span>
             <ClipPlayer clip={rendered} fileName={mode === 'text' ? 'Vocalis-spoken-synthetic-voice.wav' : 'Vocalis-converted-synthetic-voice.wav'} />
           </div>}
         </div>

@@ -2,11 +2,15 @@ import type { Analysis } from './analysis'
 import type { Inverse, Synthesis, SynthesisMode, Voice } from './chimera'
 import type { ExperimentId, Result, Settings } from './experiments'
 import type { simulate } from './physics'
-import type { VoiceTransferResult } from './voice-transfer'
 import type { RecordingCue } from './reference-profile'
 import type { CleanRecording } from './noise-reduction'
 import type { SpeechProsody } from './prosody'
 import type { TimbreProfile } from './timbre'
+import type { SpeakerProfile } from './openvoice'
+
+type VoiceInput = { voice: Voice; pitchSteps?: number; timbre?: TimbreProfile; prosody?: SpeechProsody | null; speaker?: SpeakerProfile;
+  reference?: Float32Array; cues?: RecordingCue[] }
+export type GeneratedVoice = { samples: Float32Array<ArrayBuffer>; method: 'neural' | 'physical'; speaker?: SpeakerProfile }
 
 export type Jobs = {
   analyze: { input: { samples?: Float32Array; duration: number }; output: Analysis }
@@ -15,8 +19,8 @@ export type Jobs = {
   inverse: { input: { target: number[]; voice: Voice }; output: Inverse }
   cleanRecording: { input: { samples: Float32Array }; output: CleanRecording }
   voiceModel: { input: { samples: Float32Array; voice: Voice; cues?: RecordingCue[] }; output: CleanRecording & { analysis: Analysis; model?: Inverse } }
-  transfer: { input: { speech: Float32Array; voice: Voice; noiseReduced?: boolean; timbre?: TimbreProfile; prosody?: SpeechProsody | null }; output: VoiceTransferResult }
-  speak: { input: { text: string; voice: Voice; timbre?: TimbreProfile; prosody?: SpeechProsody | null }; output: Float32Array<ArrayBuffer> }
+  transfer: { input: VoiceInput & { speech: Float32Array; noiseReduced?: boolean }; output: GeneratedVoice }
+  speak: { input: VoiceInput & { text: string }; output: GeneratedVoice }
   experiment: { input: { id: ExperimentId; voice: Voice; settings: Settings; samples?: Float32Array }; output: Result }
 }
 export type Request = { [K in keyof Jobs]: { kind: K; wasm: string } & Jobs[K]['input'] }[keyof Jobs]

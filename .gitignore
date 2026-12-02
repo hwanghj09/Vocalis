@@ -2,6 +2,7 @@ node_modules/
 dist/
 .chimera/
 public/engine/
+public/voice-models/
 .venv/
 __pycache__/
 .pytest_cache/

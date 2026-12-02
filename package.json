@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "engine": "bash scripts/chimera.sh",
+    "voice-models": "python3 scripts/prepare-voice-models.py",
     "dev": "vite",
     "build": "node scripts/verify-engine.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
@@ -15,6 +16,7 @@
     "@shiguredo/rnnoise-wasm": "2025.1.5",
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.85.0",
+    "onnxruntime-web": "1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",

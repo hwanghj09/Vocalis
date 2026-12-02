@@ -4,6 +4,7 @@ import { hasHangul, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre, type TimedPhone, type TimbreProfile } from './timbre'
 import type { CalibrationVowel, VowelArticulation } from './vowel-calibration'
 import { plannedPitchScale, type SpeechProsody } from './prosody'
+import type { SpeakerProfile } from './openvoice'
 
 export const CHIMERA_REVISION = '9ce7771455630d616f29a4aa5cf1e152643ddb75'
 export const SYNTH_RATE = 48000
@@ -34,7 +35,7 @@ type Catalog = { neutral: Record<string, number>; articKeys: string[]; vowelTarg
 type Telemetry = { time: number; f0: number; lung: number; areas: number[]; rms: number[]; flow: number[]; glottal: number[] }
 export type Synthesis = { samples: Float32Array<ArrayBuffer>; telemetry: Telemetry[]; voice: Voice; tract: Tract; transfer: Transfer; elapsed: number }
 export type SynthesisMode = 'vowel' | 'ipa' | 'song'
-export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration; timbre?: TimbreProfile; timbreVersion?: number; prosody?: SpeechProsody | null }
+export type Inverse = { voice: Voice; tract: Tract; best: { rmse: number; formants: number[]; length: number }; alternatives: { body: number; vowel: Vowel; jaw: number; length: number; rmse: number }[]; interval: [number, number]; candidateCount: number; elapsed: number; observation?: FormantTarget; calibration?: Calibration; timbre?: TimbreProfile; timbreVersion?: number; prosody?: SpeechProsody | null; speaker?: SpeakerProfile }
 
 const FIT_BODIES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
 const FIT_JAWS = [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.48, 0.6]

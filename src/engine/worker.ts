@@ -1,8 +1,8 @@
 import { analyze, RATE } from './analysis'
 import { demo } from './audio'
-import { getChimera, SYNTH_RATE } from './chimera'
+import { getChimera, SYNTH_RATE, type Voice } from './chimera'
 import { experiment } from './experiments'
-import type { Reply, Request } from './jobs'
+import type { GeneratedVoice, Reply, Request } from './jobs'
 import { cleanRecording } from './noise-reduction'
 import { simulate } from './physics'
 import { calibrateTimbre, estimateReferenceModel, referenceProfile } from './reference-profile'
@@ -10,6 +10,31 @@ import { transferVoice } from './voice-transfer'
 import { hasHangul, hasLatin, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre } from './timbre'
 import { VOWEL_CALIBRATION_VERSION } from './vowel-calibration'
+import type { SpeakerProfile } from './openvoice'
+import type { RecordingCue } from './reference-profile'
+
+async function recordedProfile(wasm: string, reference?: Float32Array, cues?: RecordingCue[], saved?: SpeakerProfile) {
+  if (!saved && !reference) return undefined
+  try {
+    const { learnSpeaker, validSpeaker } = await import('./openvoice')
+    if (validSpeaker(saved)) return saved
+    if (reference) return await learnSpeaker(wasm, reference, cues?.find(cue => cue.section === 'sentences')?.time)
+  } catch (error) { console.warn('OpenVoice speaker encoding unavailable', error) }
+  return undefined
+}
+
+async function recordedSpeech(wasm: string, samples: Float32Array, rate: number, steps: number | undefined, speaker: SpeakerProfile | undefined,
+  progress: (fraction: number) => void): Promise<GeneratedVoice | undefined> {
+  if (!speaker) return undefined
+  try {
+    const { convertVoice } = await import('./openvoice')
+    return { samples: await convertVoice(wasm, samples, rate, speaker, steps ?? 0, progress), method: 'neural', speaker }
+  } catch (error) { console.warn('OpenVoice synthesis unavailable', error) }
+  return undefined
+}
+
+const withPitch = (voice: Voice, steps = 0): Voice => steps
+  ? { ...voice, f0: Math.max(60, Math.min(600, voice.f0 * 2 ** (steps / 12))) } : voice
 
 self.onmessage = async ({ data }: MessageEvent<Request>) => {
   const send = (message: Reply, transfer: Transferable[] = []) => self.postMessage(message, { transfer })
@@ -29,7 +54,14 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           return result
         }
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
-        case 'transfer': return transferVoice(await getChimera(data.wasm), data.speech, data.voice, progress, data.noiseReduced, data.timbre, data.prosody)
+        case 'transfer': {
+          const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
+          const converted = await recordedSpeech(data.wasm, data.speech, RATE, data.pitchSteps, speaker, progress)
+          if (converted) return converted
+          const { samples } = transferVoice(await getChimera(data.wasm), data.speech, withPitch(data.voice, data.pitchSteps),
+            progress, data.noiseReduced, data.timbre, data.prosody)
+          return { samples, method: 'physical', speaker } satisfies GeneratedVoice
+        }
         case 'cleanRecording': return cleanRecording(data.samples, progress)
         case 'voiceModel': {
           const recording = await cleanRecording(data.samples, fraction => progress(0.2 * fraction))
@@ -41,8 +73,9 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           const fit = estimateReferenceModel(engine, observations, { ...data.voice, f0: prosody?.f0 ?? f0 ?? observations[0].f0 },
             fraction => progress(0.68 + 0.24 * fraction))
           const timbre = calibrateTimbre(engine, recording.samples, analysis, observations, fit.voice,
-            fraction => progress(0.92 + 0.08 * fraction), data.cues)
-          return { ...recording, analysis, model: { ...fit, timbre, timbreVersion: VOWEL_CALIBRATION_VERSION, prosody: prosody ?? null } }
+            fraction => progress(0.92 + 0.05 * fraction), data.cues)
+          const speaker = await recordedProfile(data.wasm, recording.samples, data.cues)
+          return { ...recording, analysis, model: { ...fit, timbre, timbreVersion: VOWEL_CALIBRATION_VERSION, prosody: prosody ?? null, speaker } }
         }
         case 'speak': {
           const text = normalizeSpeechText(data.text)
@@ -56,7 +89,15 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
               ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
               : new TextDecoder().decode(bytes)
           }
-          return engine.speak(data.voice, text, dictionary, progress, data.timbre, data.prosody)
+          const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
+          const adjusted = withPitch(data.voice, data.pitchSteps)
+          const source = speaker ? data.voice : adjusted
+          const samples = engine.speak(source, text, dictionary,
+            fraction => progress((speaker ? 0.36 : 1) * fraction), data.timbre, data.prosody)
+          const converted = await recordedSpeech(data.wasm, samples, SYNTH_RATE, data.pitchSteps, speaker, fraction => progress(0.36 + 0.64 * fraction))
+          if (converted) return converted
+          const fallback = source === adjusted ? samples : engine.speak(adjusted, text, dictionary, undefined, data.timbre, data.prosody)
+          return { samples: fallback, method: 'physical', speaker } satisfies GeneratedVoice
         }
         case 'experiment': {
           const engine = ['D', 'E', 'G'].includes(data.id) ? await getChimera(data.wasm) : undefined
@@ -65,7 +106,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
       }
     }
     const value = await run()
-    const transfer = value && 'noiseReduced' in value ? [value.samples.buffer] : []
+    const transfer = value && 'samples' in value && value.samples.buffer instanceof ArrayBuffer ? [value.samples.buffer] : []
     send({ value }, transfer)
   } catch (error) { send({ error: error instanceof Error ? error.message : String(error) }) }
 }

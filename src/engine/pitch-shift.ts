@@ -1,10 +1,9 @@
 import { RATE, type Frame } from './analysis'
 
 const HOP_SECONDS = 0.02
-const FADE = Math.round(RATE * 0.012)
 export type VoicedRegion = { start: number; end: number; firstFrame: number; lastFrame: number }
 
-export function voicedRegions(frames: Frame[], length: number) {
+export function voicedRegions(frames: Frame[], length: number, rate = RATE) {
   const regions: VoicedRegion[] = []
   let start = -1
   for (let i = 0; i <= frames.length; i++) {
@@ -14,8 +13,8 @@ export function voicedRegions(frames: Frame[], length: number) {
     const continuous = valid && before != null && Math.abs(Math.log2(current.f0! / before)) <= 0.43
     if (start >= 0 && !continuous) {
       if (i - start >= 3) regions.push({
-        start: Math.max(0, Math.round((frames[start].time - HOP_SECONDS / 2) * RATE)),
-        end: Math.min(length, Math.round((frames[i - 1].time + HOP_SECONDS / 2) * RATE)),
+        start: Math.max(0, Math.round((frames[start].time - HOP_SECONDS / 2) * rate)),
+        end: Math.min(length, Math.round((frames[i - 1].time + HOP_SECONDS / 2) * rate)),
         firstFrame: start, lastFrame: i - 1,
       })
       start = -1
@@ -25,13 +24,13 @@ export function voicedRegions(frames: Frame[], length: number) {
   return regions
 }
 
-function periodAt(frames: Frame[], region: VoicedRegion, index: number) {
-  const offset = (index / RATE - frames[region.firstFrame].time) / HOP_SECONDS
+function periodAt(frames: Frame[], region: VoicedRegion, index: number, rate: number) {
+  const offset = (index / rate - frames[region.firstFrame].time) / HOP_SECONDS
   const exact = Math.max(region.firstFrame, Math.min(region.lastFrame, region.firstFrame + offset))
   const left = Math.floor(exact)
   const a = frames[left].f0!
   const b = frames[Math.min(region.lastFrame, left + 1)].f0!
-  return RATE / (a + (b - a) * (exact - left))
+  return rate / (a + (b - a) * (exact - left))
 }
 
 function matchingEpoch(input: Float32Array, anchor: number, period: number, end: number) {
@@ -54,15 +53,15 @@ function matchingEpoch(input: Float32Array, anchor: number, period: number, end:
   return selected
 }
 
-function epochs(input: Float32Array, frames: Frame[], region: VoicedRegion) {
-  const period = Math.round(periodAt(frames, region, region.start))
+function epochs(input: Float32Array, frames: Frame[], region: VoicedRegion, rate: number) {
+  const period = Math.round(periodAt(frames, region, region.start, rate))
   let anchor = region.start + period
   for (let i = anchor; i < Math.min(region.end, region.start + 2 * period); i++) {
     if (Math.abs(input[i]) > Math.abs(input[anchor])) anchor = i
   }
   const marks = [anchor]
   while (anchor < region.end) {
-    const next = matchingEpoch(input, anchor, periodAt(frames, region, anchor), region.end)
+    const next = matchingEpoch(input, anchor, periodAt(frames, region, anchor, rate), region.end)
     if (next >= region.end) break
     marks.push(next)
     anchor = next
@@ -70,12 +69,13 @@ function epochs(input: Float32Array, frames: Frame[], region: VoicedRegion) {
   return marks
 }
 
-export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: VoicedRegion[], ratio: number | ((frequency: number) => number)) {
+export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: VoicedRegion[], ratio: number | ((frequency: number) => number), rate = RATE) {
   const output = new Float32Array(input)
   if (typeof ratio === 'number' && Math.abs(ratio - 1) < 0.005) return output
 
+  const fade = Math.round(rate * 0.012)
   for (const region of regions) {
-    const marks = epochs(input, frames, region)
+    const marks = epochs(input, frames, region, rate)
     if (marks.length < 2) continue
     const sum = new Float64Array(region.end - region.start)
     const weight = new Float64Array(sum.length)
@@ -86,7 +86,7 @@ export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: 
       while (mark + 1 < marks.length && Math.abs(marks[mark + 1] - position) < Math.abs(marks[mark] - position)) mark++
       const source = marks[mark]
       const at = Math.round(position)
-      const width = Math.round(periodAt(frames, region, source) * 1.12)
+      const width = Math.round(periodAt(frames, region, source, rate) * 1.12)
       for (let delta = -width + 1; delta < width; delta++) {
         const i = at + delta - region.start
         const j = source + delta
@@ -95,13 +95,13 @@ export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: 
         sum[i] += input[j] * window
         weight[i] += window
       }
-      const period = periodAt(frames, region, position)
-      const localRatio = typeof ratio === 'number' ? ratio : ratio(RATE / period)
-      position += Math.max(RATE / 600, Math.min(RATE / 60, period / localRatio))
+      const period = periodAt(frames, region, position, rate)
+      const localRatio = typeof ratio === 'number' ? ratio : ratio(rate / period)
+      position += Math.max(rate / 600, Math.min(rate / 60, period / localRatio))
     }
     for (let i = 0; i < sum.length; i++) {
       if (weight[i] < 1e-6) continue
-      const blend = Math.min(1, i / FADE, (sum.length - 1 - i) / FADE, weight[i] * 4)
+      const blend = Math.min(1, i / fade, (sum.length - 1 - i) / fade, weight[i] * 4)
       const at = region.start + i
       output[at] = (1 - blend) * input[at] + blend * sum[i] / weight[i]
     }
@@ -115,7 +115,7 @@ export function preserveBriefUnvoicedSounds(input: Float32Array, processed: Floa
     // A 40 ms pitch frame can straddle a stop or fricative. Test shorter
     // fragments against adjacent cycles before applying the voiced changes.
     const supported = (center: number) => {
-      const period = Math.round(periodAt(frames, region, center))
+      const period = Math.round(periodAt(frames, region, center, RATE))
       let first = 0, left = 0, right = 0, back = 0, ahead = 0
       for (let i = Math.max(region.start + period, center - step); i < Math.min(region.end - period, center + step); i++) {
         const value = input[i], earlier = input[i - period], later = input[i + period]

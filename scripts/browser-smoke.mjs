@@ -172,6 +172,7 @@ try {
   assert.match(await currentLine.innerText(), /^안녕하세요/)
   await button('녹음 끝내기').click()
   await page.getByText('발성 모델 준비', { exact: true }).waitFor()
+  await page.getByText('녹음 음색 모델 준비', { exact: true }).waitFor()
   const learnedTimbre = page.getByText(/녹음 음색 반영 · 모음 [1-7]종 · 말할 때의 음높이 변화 반영/)
   await learnedTimbre.waitFor()
   const referencePlayer = page.locator('section').filter({ has: page.getByRole('heading', { name: '1. 내 목소리 녹음', exact: true }) })
@@ -179,6 +180,7 @@ try {
   await page.getByRole('img', { name: '드래그하여 회전하는 CHIMERA 성도 단면 3D 모델' }).waitFor()
   await button('모델 소리 듣기').click()
   await page.getByText('기준 모델 합성음', { exact: true }).waitFor()
+  await page.getByText('녹음 기반 합성', { exact: true }).waitFor()
   const pitch = page.getByRole('slider', { name: '음높이 조절' })
   await pitch.focus()
   await pitch.press('ArrowUp')
@@ -187,6 +189,7 @@ try {
   await message.fill('안녕하세요. 3개를 준비해요.')
   await button('텍스트 음성 만들기').click()
   await page.getByText('텍스트 합성 음성', { exact: true }).waitFor()
+  await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
   const [spoken] = await Promise.all([page.waitForEvent('download'), button('WAV 저장').click()])
   assert.equal(spoken.suggestedFilename(), 'Vocalis-spoken-synthetic-voice.wav')
   await message.fill('Good morning. This is my voice.')
@@ -200,16 +203,21 @@ try {
   assert.equal(await button('내용 파일 선택').isDisabled(), true)
   assert.equal(await button('기준 목소리로 변환').isDisabled(), true)
   await page.getByRole('checkbox', { name: /이 사람이 말한 음성/ }).check()
+  const contentAudio = resonantRecording(time => 117 * 2 ** (0.14 * Math.sin(time * 2 * Math.PI)), [450, 1010, 2380, 3400], 32000)
+  contentAudio.fill(0, 44 + 11200 * 2, 44 + 16000 * 2)
   await page.getByLabel('내용 음성 파일', { exact: true }).setInputFiles({
-    name: 'speech.wav', mimeType: 'audio/wav', buffer: resonantRecording(time => 117 * 2 ** (0.14 * Math.sin(time * 2 * Math.PI)), [450, 1010, 2380, 3400], 32000),
+    name: 'speech.wav', mimeType: 'audio/wav', buffer: contentAudio,
   })
   await button('기준 목소리로 변환').click()
   await page.getByText('변환된 합성 음성', { exact: true }).waitFor()
+  await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
   const [converted] = await Promise.all([page.waitForEvent('download'), button('WAV 저장').click()])
   assert.equal(converted.suggestedFilename(), 'Vocalis-converted-synthetic-voice.wav')
   const generated = await readFile(await converted.path())
   assert.match(generated.subarray(0, 100).toString('ascii'), /SYNTHETIC VOICE - VOCALIS/)
-  assert.equal(generated.readUInt32LE(generated.indexOf('data') + 4), 64000)
+  const audioChunk = generated.indexOf('data')
+  assert.equal(generated.readUInt32LE(audioChunk + 4), 64000)
+  assert.ok(generated.subarray(audioChunk + 8 + 12800 * 2, audioChunk + 8 + 14400 * 2).every(byte => byte === 0))
   await button('내용 음성 지우기').click()
   assert.equal(await button('기준 목소리로 변환').isDisabled(), true)
   assert.equal(await page.getByText('변환된 합성 음성', { exact: true }).count(), 0)
@@ -227,7 +235,34 @@ try {
   await button('새 목소리').click()
   await voices.selectOption(savedVoice)
   await page.getByText('발성 모델 준비', { exact: true }).waitFor()
+  await page.getByText('녹음 음색 모델 준비', { exact: true }).waitFor()
   await learnedTimbre.waitFor()
+
+  // Previous releases stored the reference recording and physical model without an OpenVoice profile.
+  await page.evaluate(id => new Promise((resolve, reject) => {
+    const request = indexedDB.open('vocalis-lab', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const database = request.result
+      const transaction = database.transaction('sessions', 'readwrite')
+      const sessions = transaction.objectStore('sessions')
+      const load = sessions.get(id)
+      load.onsuccess = () => {
+        const saved = load.result
+        delete saved.inverse.speaker
+        sessions.put(saved)
+      }
+      transaction.oncomplete = () => { database.close(); resolve() }
+      transaction.onabort = () => { database.close(); reject(transaction.error) }
+    }
+  }), savedVoice)
+  await page.reload()
+  await voices.selectOption(savedVoice)
+  await button('녹음으로 모델 다시 맞추기').waitFor()
+  await message.fill('안녕하세요.')
+  await button('텍스트 음성 만들기').click()
+  await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
+  await page.getByText('녹음 음색 모델 준비', { exact: true }).waitFor()
 
   await button('새 목소리').click()
   await page.getByRole('checkbox', { name: /이 목소리로 발성 모델/ }).check()
@@ -257,7 +292,7 @@ try {
   assert.equal(cleanupWave.length, noisyReference.length)
   assert.ok(prefixPower(cleanupWave, 6000) < 0.25 * prefixPower(noisyReference, 6000))
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: self-paced and long recording, noise reduction and WAV export, saved timbre and intonation, 3D model, speech, pitch, conversion, recovery, and mobile.')
+  console.log('Browser smoke passed: self-paced and long recording, noise reduction and WAV export, saved speaker profile, 3D model, browser-local voice model synthesis and conversion, recovery, and mobile.')
 } finally {
   await browser?.close()
   server.kill()
