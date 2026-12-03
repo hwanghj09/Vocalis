@@ -14,6 +14,9 @@ from onnx import helper, numpy_helper
 RELEASE = 'https://github.com/santiquiroz/port-openvoice-onnx/releases/download/models-v1.0/'
 SPEAKER_SHA = 'f1fc0df76c84f705eb085e7ac73eda6946970db4c60fc475cb339d0ef8f38ffc'
 CONVERTER_SHA = '2bb579392dff2e821fd8bd60ab3758b3cfd30a6c3b1d9b0553eebc99a7b06361'
+SPEAKER_VERIFIER_RELEASE = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/'
+SPEAKER_VERIFIER_ASSET = '3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx'
+SPEAKER_VERIFIER_SHA = '53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b'
 KOREAN_PACKAGE = 'vits-mimic3-ko_KO-kss_low'
 KOREAN_RELEASE = f'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{KOREAN_PACKAGE}.tar.bz2'
 KOREAN_SHA = 'f015d1d15a52ed00d6fe22757c5ef4a74283c53daf829c838fa5c22616ed789c'
@@ -76,6 +79,9 @@ if __name__ == '__main__':
         converter = download(RELEASE + 'openvoice_converter.onnx', 'openvoice_converter.onnx', CONVERTER_SHA, work)
         packed = work / 'openvoice_converter_q8.onnx'
         pack_weights(converter, packed)
+        verifier = download(SPEAKER_VERIFIER_RELEASE + SPEAKER_VERIFIER_ASSET, 'campplus.onnx', SPEAKER_VERIFIER_SHA, work)
+        packed_verifier = work / 'campplus_q8.onnx'
+        pack_weights(verifier, packed_verifier)
         korean_archive = download(KOREAN_RELEASE, 'korean-voice.tar.bz2', KOREAN_SHA, work)
         korean_original = work / 'korean-voice.onnx'
         korean_tokens = work / 'korean_vits_tokens.txt'
@@ -87,6 +93,6 @@ if __name__ == '__main__':
         korean = work / 'korean_vits_q8.onnx'
         pack_weights(korean_original, korean)
         phonemizer = [download(ESPEAK_RELEASE + name, name, sha, work) for name, sha in ESPEAK_ASSETS.items()]
-        for asset in [speaker, packed, korean, korean_tokens, *phonemizer]:
+        for asset in [speaker, packed, packed_verifier, korean, korean_tokens, *phonemizer]:
             asset.replace(OUTPUT / asset.name)
-        print('OpenVoice V2 and Korean speech models ready.')
+        print('OpenVoice V2, CAM++ and Korean speech models ready.')

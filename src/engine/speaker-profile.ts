@@ -2,13 +2,14 @@ import { median } from './analysis'
 import { clamp } from './spectral-envelope'
 
 export const SPEAKER_CHANNELS = 256
-export const SPEAKER_PROFILE_REVISION = 2
-export type SpeakerProfile = { version: 'openvoice-v2'; values: number[]; revision?: number }
+export const VERIFY_CHANNELS = 192
+export const SPEAKER_PROFILE_REVISION = 3
+export type SpeakerProfile = { version: 'openvoice-v2'; values: number[]; revision?: number; voiceprint?: number[]; balance?: number[] }
 export type VoiceExample = { values: ArrayLike<number>; weight: number }
 
 export function voiceSimilarity(a: ArrayLike<number>, b: ArrayLike<number>) {
   let dot = 0, aPower = 0, bPower = 0
-  for (let i = 0; i < SPEAKER_CHANNELS; i++) {
+  for (let i = 0; i < a.length; i++) {
     dot += a[i] * b[i]
     aPower += a[i] ** 2
     bPower += b[i] ** 2
@@ -37,6 +38,11 @@ export function validSpeaker(profile?: SpeakerProfile): profile is SpeakerProfil
   return profile?.version === 'openvoice-v2' && profile.values.length === SPEAKER_CHANNELS && profile.values.every(Number.isFinite)
 }
 
+export function validVoiceprint(values?: number[]): values is number[] {
+  return Array.isArray(values) && values.length === VERIFY_CHANNELS && values.every(Number.isFinite)
+    && Math.hypot(...values) > 0.001
+}
+
 export function meanVoice(examples: VoiceExample[], favorRecurringVoice = false) {
   const weights = examples.map(example => example.weight)
   if (favorRecurringVoice && examples.length >= 3) {
@@ -48,7 +54,7 @@ export function meanVoice(examples: VoiceExample[], favorRecurringVoice = false)
     for (let i = 0; i < weights.length; i++) weights[i] *= clamp(1 + 5 * (agreement[i] - typical), 0.15, 1.5)
   }
   const total = weights.reduce((sum, weight) => sum + weight, 0)
-  return Array.from({ length: SPEAKER_CHANNELS }, (_, channel) =>
+  return Array.from({ length: examples[0].values.length }, (_, channel) =>
     examples.reduce((sum, example, i) => sum + example.values[channel] * weights[i], 0) / total,
   )
 }

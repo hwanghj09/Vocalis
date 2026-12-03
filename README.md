@@ -10,7 +10,7 @@ Vocalis는 목소리를 녹음해 3D 발성 모델을 만들고, 원하는 문�
 
 기준 음성과 내용 음성에서 잡음을 줄인 뒤 **원본**과 **잡음 제거**로 들어보고, 정제한 음성을 WAV로 저장할 수 있습니다. 예전에 저장한 목소리에 기준 녹음이 있으면 생성할 때 화자 특징을 자동으로 추가합니다. **녹음으로 모델 다시 맞추기**로도 갱신할 수 있습니다.
 
-텍스트는 180자까지 입력할 수 있습니다. 녹음 따라 말하기는 최대 60초의 발화를 같은 길이로 변환하고, 원래 쉼 구간을 유지합니다. 기준 목소리와의 차이를 확인하기 위해 짧은 발화 구간을 먼저 변환할 수 있습니다. 결과에 **녹음 기반 합성** 또는 **물리 모델 합성**을 표시합니다. 브라우저가 녹음 기반 엔진을 실행할 수 없으면 물리 모델을 사용합니다. 첫 한국어 생성은 모델과 실행 파일 약 90 MB를 필요에 따라 불러오며, 녹음 변환은 약 50 MB를 사용합니다. 처리 시간은 기기와 음성 길이에 따라 달라집니다. 내용 음성과 변환 결과는 열린 세션의 메모리에 보관합니다. 기준 모델은 **목소리 저장**으로 다시 불러올 수 있습니다.
+텍스트는 180자까지 입력할 수 있습니다. 녹음 따라 말하기는 최대 60초의 발화를 같은 길이로 변환하고, 원래 쉼 구간을 유지합니다. 변환한 짧은 구간에서 기준 화자와의 유사도와 발화의 시간 변화를 비교해 음색을 보정할 수 있습니다. 한국어 텍스트 합성은 기준 녹음의 대역별 에너지 비율을 반영합니다. 결과에 **녹음 기반 합성** 또는 **물리 모델 합성**을 표시합니다. 브라우저가 녹음 기반 엔진을 실행할 수 없으면 물리 모델을 사용합니다. 처음 한국어 합성과 녹음 변환을 사용할 때 모델과 실행 파일을 각각 약 98 MB와 58 MB 불러옵니다. 처리 시간은 기기와 음성 길이에 따라 달라집니다. 내용 음성과 변환 결과는 열린 세션의 메모리에 보관합니다. 기준 모델은 **목소리 저장**으로 다시 불러올 수 있습니다.
 
 ## 웹 개발
 
@@ -70,7 +70,7 @@ python -m pytest research
 
 GitHub에서 **Settings → Pages → Build and deployment → Source → GitHub Actions**를 선택하면 `Vocalis CI and Pages` 워크플로가 `main`을 검증한 후 Pages에 게시합니다. 처음 활성화한 뒤 **Actions → Vocalis CI and Pages → Run workflow**로 다시 실행할 수 있습니다. 프로젝트 경로 배포를 위해 JS, CSS, 워커와 WASM을 상대 경로로 번들링합니다.
 
-`npm run voice-models`는 고정된 OpenVoice V2 ONNX 그래프와 한국어 Mimic 3 VITS 자료의 SHA-256을 확인합니다. 모델의 컨볼루션 가중치를 채널별 8비트로 저장한 뒤 배포 파일에 포함합니다. 배포 파일의 `licenses/`에는 모델과 ONNX Runtime의 라이선스를 넣습니다. [OpenVoice V2](https://github.com/myshell-ai/OpenVoice) · [OpenVoice ONNX 그래프](https://github.com/santiquiroz/port-openvoice-onnx/releases/tag/models-v1.0) · [Mimic 3 한국어 모델](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ko_KO/kss_low)
+`npm run voice-models`는 고정된 OpenVoice V2·CAM++ ONNX 그래프와 한국어 Mimic 3 VITS 자료의 SHA-256을 확인합니다. 모델의 컨볼루션 가중치를 채널별 8비트로 저장한 뒤 배포 파일에 포함합니다. 배포 파일의 `licenses/`에는 모델과 ONNX Runtime의 라이선스를 넣습니다. [OpenVoice V2](https://github.com/myshell-ai/OpenVoice) · [OpenVoice ONNX 그래프](https://github.com/santiquiroz/port-openvoice-onnx/releases/tag/models-v1.0) · [CAM++ ONNX 그래프](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models) · [Mimic 3 한국어 모델](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ko_KO/kss_low)
 
 한국어 음소화에는 eSpeak NG Emscripten 배포본 0.3.5를 독립 모듈로 사용합니다. `npm run voice-models`가 고정 리비전의 모듈과 데이터 파일도 해시 확인 후 내려받습니다. 배포 파일의 `licenses/espeak-ng.txt`에 라이선스를 포함합니다. [Emscripten 배포본과 빌드 방법](https://github.com/echogarden-project/espeak-ng-emscripten/tree/ea36b43595facf07f1c5dc487b9f0de3340c1b5e) · [해당 eSpeak NG 소스](https://github.com/echogarden-project/espeak-ng/tree/fork)
 

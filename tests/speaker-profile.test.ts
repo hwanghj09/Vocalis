@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { acceptsTimbreCorrection, meanVoice, refineTimbre, SPEAKER_CHANNELS, validSpeaker } from '../src/engine/speaker-profile'
+import { acceptsSpeakerMatch } from '../src/engine/speaker-verifier'
+import { matchVoiceBalance, voiceBalance } from '../src/engine/voice-balance'
 
 const profile = (...leading: number[]) => Array.from({ length: SPEAKER_CHANNELS }, (_, i) => leading[i] ?? 0)
 
@@ -47,5 +49,29 @@ describe('speaker profile calibration', () => {
     const corrected = refineTimbre(baseline, profile(1, 0), profile(0, 1), profile(-10, 0))
     expect(corrected[0] - baseline[0]).toBeCloseTo(0.7 * Math.SQRT2)
     expect(corrected[1]).toBe(0)
+  })
+
+  it('requires a better target match across the sampled phrases', () => {
+    const match = (target: number, source: number, articulation = 0.89) => ({ target, source, articulation })
+    const before = [match(0.4, 0.23), match(0.38, 0.19)]
+    expect(acceptsSpeakerMatch(before, [match(0.47, 0.25), match(0.42, 0.21)])).toBe(true)
+    expect(acceptsSpeakerMatch(before, [match(0.52, 0.25), match(0.34, 0.19)])).toBe(false)
+    expect(acceptsSpeakerMatch(before, [match(0.44, 0.43), match(0.44, 0.38)])).toBe(false)
+    expect(acceptsSpeakerMatch(before, [match(0.47, 0.25), match(0.42, 0.21, 0.85)])).toBe(false)
+    expect(acceptsSpeakerMatch(before.slice(0, 1), [match(0.42, 0.17)])).toBe(false)
+  })
+
+  it('matches the reference spectral balance while preserving sample length and level', () => {
+    const rate = 16000
+    const tone = (sample: number, frequency: number) => Math.sin(2 * Math.PI * sample * frequency / rate)
+    const brighter = (amount: number) => Float32Array.from({ length: rate }, (_, i) => 0.2 * tone(i, 400) + amount * tone(i, 3100))
+    const recording = brighter(0.11)
+    const input = brighter(0.03)
+    const output = matchVoiceBalance(input, rate, voiceBalance(recording, rate))
+    const level = (samples: Float32Array) => samples.reduce((sum, sample) => sum + sample ** 2, 0)
+    const high = (samples: Float32Array) => samples.reduce((sum, sample, i) => sum + sample * tone(i, 3100), 0)
+    expect(output).toHaveLength(input.length)
+    expect(level(output) / level(input)).toBeCloseTo(1, 6)
+    expect(high(output) / high(input)).toBeGreaterThan(1.15)
   })
 })

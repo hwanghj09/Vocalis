@@ -170,7 +170,9 @@ try {
   assert.match(await currentLine.innerText(), /^바람이 부는/)
   await button('이전').click()
   assert.match(await currentLine.innerText(), /^안녕하세요/)
+  const speakerVerifier = page.waitForResponse(response => response.url().endsWith('/voice-models/campplus_q8.onnx') && response.ok())
   await button('녹음 끝내기').click()
+  await speakerVerifier
   await page.getByText('발성 모델 준비', { exact: true }).waitFor()
   await page.getByText('녹음 음색 모델 준비', { exact: true }).waitFor()
   const learnedTimbre = page.getByText(/녹음 음색 반영 · 모음 [1-7]종 · 말할 때의 음높이 변화 반영/)
@@ -179,7 +181,7 @@ try {
   assert.ok(Number(await referencePlayer.getByRole('slider', { name: '재생 위치' }).getAttribute('max')) >= 21)
   await page.getByRole('img', { name: '드래그하여 회전하는 CHIMERA 성도 단면 3D 모델' }).waitFor()
   await button('모델 소리 듣기').click()
-  await page.getByText('기준 모델 합성음', { exact: true }).waitFor()
+  await page.getByText('기준 모델 합성음', { exact: true }).waitFor({ timeout: 90_000 })
   await page.getByText('녹음 기반 합성', { exact: true }).waitFor()
   const pitch = page.getByRole('slider', { name: '음높이 조절' })
   await pitch.focus()
@@ -188,7 +190,7 @@ try {
   const message = page.getByRole('textbox', { name: /읽을 문장/ })
   await message.fill('안녕하세요. 3개를 준비해요.')
   await button('텍스트 음성 만들기').click()
-  await page.getByText('텍스트 합성 음성', { exact: true }).waitFor()
+  await page.getByText('텍스트 합성 음성', { exact: true }).waitFor({ timeout: 90_000 })
   await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
   assert.equal(await page.locator('.studio-result').getAttribute('data-pronunciation'), 'korean-vits')
   const [spoken] = await Promise.all([page.waitForEvent('download'), button('WAV 저장').click()])
@@ -198,7 +200,7 @@ try {
   const dictionary = page.waitForResponse(response => response.url().endsWith('/engine/cmudict.txt.gz') && response.ok())
   await button('텍스트 음성 만들기').click()
   await dictionary
-  await page.getByText('텍스트 음성 만드는 중').waitFor({ state: 'hidden' })
+  await page.getByText('텍스트 음성 만드는 중').waitFor({ state: 'hidden', timeout: 90_000 })
   assert.deepEqual(await page.getByRole('alert').allInnerTexts(), [])
   await page.getByText('텍스트 합성 음성', { exact: true }).waitFor()
   assert.equal(await page.locator('.studio-result').getAttribute('data-pronunciation'), null)
@@ -213,7 +215,7 @@ try {
     name: 'speech.wav', mimeType: 'audio/wav', buffer: contentAudio,
   })
   await button('기준 목소리로 변환').click()
-  await page.getByText('변환된 합성 음성', { exact: true }).waitFor({ timeout: 65_000 })
+  await page.getByText('변환된 합성 음성', { exact: true }).waitFor({ timeout: 90_000 })
   await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
   const [converted] = await Promise.all([page.waitForEvent('download'), button('WAV 저장').click()])
   assert.equal(converted.suggestedFilename(), 'Vocalis-converted-synthetic-voice.wav')
@@ -254,6 +256,8 @@ try {
       load.onsuccess = () => {
         const saved = load.result
         delete saved.inverse.speaker.revision
+        delete saved.inverse.speaker.voiceprint
+        delete saved.inverse.speaker.balance
         sessions.put(saved)
       }
       transaction.oncomplete = () => { database.close(); resolve() }
