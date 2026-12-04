@@ -40,7 +40,7 @@ export function referenceProfile(analysis: Analysis, cues: RecordingCue[] = []) 
   return {
     f0: pitch.length >= 12 ? median(pitch) : analysis.f0.value,
     observations: observations.length ? observations : wholeTake(),
-    prosody: estimateSpeechProsody(sentences),
+    prosody: estimateSpeechProsody(sentences) ?? estimateSpeechProsody(analysis.frames),
   }
 }
 

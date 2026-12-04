@@ -69,7 +69,8 @@ function epochs(input: Float32Array, frames: Frame[], region: VoicedRegion, rate
   return marks
 }
 
-export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: VoicedRegion[], ratio: number | ((frequency: number) => number), rate = RATE) {
+export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: VoicedRegion[],
+  ratio: number | ((frequency: number, time: number, region: VoicedRegion) => number), rate = RATE) {
   const output = new Float32Array(input)
   if (typeof ratio === 'number' && Math.abs(ratio - 1) < 0.005) return output
 
@@ -96,7 +97,7 @@ export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: 
         weight[i] += window
       }
       const period = periodAt(frames, region, position, rate)
-      const localRatio = typeof ratio === 'number' ? ratio : ratio(rate / period)
+      const localRatio = typeof ratio === 'number' ? ratio : ratio(rate / period, position / rate, region)
       position += Math.max(rate / 600, Math.min(rate / 60, period / localRatio))
     }
     for (let i = 0; i < sum.length; i++) {
@@ -116,16 +117,7 @@ export function preserveBriefUnvoicedSounds(input: Float32Array, processed: Floa
     // fragments against adjacent cycles before applying the voiced changes.
     const supported = (center: number) => {
       const period = Math.round(periodAt(frames, region, center, RATE))
-      let first = 0, left = 0, right = 0, back = 0, ahead = 0
-      for (let i = Math.max(region.start + period, center - step); i < Math.min(region.end - period, center + step); i++) {
-        const value = input[i], earlier = input[i - period], later = input[i + period]
-        first += value ** 2
-        left += earlier ** 2
-        right += later ** 2
-        back += value * earlier
-        ahead += value * later
-      }
-      const local = Math.max(back / Math.sqrt(first * left + 1e-14), ahead / Math.sqrt(first * right + 1e-14))
+      const local = cycleCorrelation(input, center, period, step, region.start, region.end)
       return Math.max(0, Math.min(1, (local - 0.28) / 0.40))
     }
     let previous = 0
@@ -139,4 +131,17 @@ export function preserveBriefUnvoicedSounds(input: Float32Array, processed: Floa
       previous = next
     }
   }
+}
+
+export function cycleCorrelation(input: Float32Array, center: number, period: number, radius: number, start = 0, end = input.length) {
+  let power = 0, earlierPower = 0, laterPower = 0, backward = 0, forward = 0
+  for (let i = Math.max(start + period, center - radius); i < Math.min(end - period, center + radius); i++) {
+    const value = input[i], earlier = input[i - period], later = input[i + period]
+    power += value ** 2
+    earlierPower += earlier ** 2
+    laterPower += later ** 2
+    backward += value * earlier
+    forward += value * later
+  }
+  return Math.max(backward / Math.sqrt(power * earlierPower + 1e-14), forward / Math.sqrt(power * laterPower + 1e-14))
 }

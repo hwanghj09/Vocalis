@@ -1,11 +1,10 @@
 import { Tensor, type InferenceSession } from 'onnxruntime-web/wasm'
-import { analyze, percentile, RATE } from './analysis'
+import { percentile, RATE } from './analysis'
 import { resample } from './audio'
 import { transform } from './fft'
-import { shiftVoicedPitch, voicedRegions } from './pitch-shift'
-import { estimateSpeechProsody } from './prosody'
+import type { SpeechProsody } from './prosody'
 import { speakerFilterbank, speechMotion } from './speaker-fbank'
-import { clamp } from './spectral-envelope'
+import { matchSpeechPitch } from './speech-pitch'
 import { acceptsTimbreCorrection, frameLevels, meanVoice, normalizeSpeakerLevel, refineTimbre, SPEAKER_CHANNELS, SPEAKER_PROFILE_REVISION, validVoiceprint,
   voiceSimilarity, type SpeakerProfile, type VoiceExample } from './speaker-profile'
 import { acceptsSpeakerMatch, compareSpeaker, makeVoiceprint, measureSpeaker } from './speaker-verifier'
@@ -204,10 +203,11 @@ async function calibratedVoice(encoder: InferenceSession, render: RenderWindow, 
   return acceptsTimbreCorrection(measured, checked, values, source) ? corrected : original
 }
 
-function preservePauses(original: Float32Array, converted: Float32Array<ArrayBuffer>, rate: number) {
+function speechPauses(original: Float32Array, rate: number) {
   const step = Math.round(rate * 0.01)
   const levels = frameLevels(original, step)
   const floor = Math.max(0.0004, 0.015 * percentile(levels, 0.9))
+  const pauses: { start: number; end: number }[] = []
   let began = -1
   for (let i = 0; i <= levels.length; i++) {
     if (i < levels.length && levels[i] < floor) {
@@ -215,31 +215,22 @@ function preservePauses(original: Float32Array, converted: Float32Array<ArrayBuf
       continue
     }
     if (began === -1) continue
-    if (i - began >= 6) {
-      const end = Math.min(i * step, original.length)
-      for (let at = began * step; at < end; at++) {
-        const factor = Math.min(1, (at - began * step) / step, (end - at - 1) / step)
-        converted[at] = (1 - factor) * converted[at] + factor * original[at]
-      }
-    }
+    if (i - began >= 6) pauses.push({ start: began * step, end: Math.min(i * step, original.length) })
     began = -1
+  }
+  return pauses
+}
+
+function preservePauses(original: Float32Array, converted: Float32Array<ArrayBuffer>, rate: number, pauses: ReturnType<typeof speechPauses>) {
+  const step = Math.round(rate * 0.01)
+  for (const { start, end } of pauses) for (let at = start; at < end; at++) {
+    const factor = Math.min(1, (at - start) / step, (end - at - 1) / step)
+    converted[at] = (1 - factor) * converted[at] + factor * original[at]
   }
   return converted
 }
 
-function changePitch(signal: Float32Array<ArrayBuffer>, steps: number, referenceF0?: number) {
-  const reference = referenceF0 !== undefined && referenceF0 >= 60 && referenceF0 <= 600 ? referenceF0 : undefined
-  if (!steps && reference === undefined) return signal
-  const { frames } = analyze(resample(signal, MODEL_RATE), signal.length / MODEL_RATE)
-  const measured = reference === undefined ? undefined : estimateSpeechProsody(frames)
-  const correction = measured && reference !== undefined ? clamp(0.85 * 12 * Math.log2(reference / measured.f0), -3, 3) : 0
-  const adjustment = clamp(steps, -12, 12) + correction
-  return adjustment
-    ? shiftVoicedPitch(signal, frames, voicedRegions(frames, signal.length, MODEL_RATE), 2 ** (adjustment / 12), MODEL_RATE)
-    : signal
-}
-
-export type VoiceConversionOptions = { calibrate?: boolean; referenceF0?: number; textTimbre?: boolean }
+export type VoiceConversionOptions = { calibrate?: boolean; referenceProsody?: SpeechProsody | null; textTimbre?: boolean }
 
 export async function convertVoice(engineUrl: string, speech: Float32Array, rate: number, target: SpeakerProfile, pitchSteps: number,
   progress: (fraction: number) => void = () => {}, options: VoiceConversionOptions = {}) {
@@ -276,7 +267,8 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
     } finally { await converter.release() }
   } finally { await encoder.release() }
 
-  const pitched = changePitch(output.subarray(0, input.length), pitchSteps, options.referenceF0)
+  const pauses = speechPauses(speech, rate)
+  const pitched = matchSpeechPitch(output.subarray(0, input.length), MODEL_RATE, pitchSteps, options.referenceProsody, pauses.map(pause => pause.start / rate))
   const final = new Float32Array(speech.length)
   const resized = resample(pitched, MODEL_RATE, rate)
   final.set(resized.subarray(0, final.length))
@@ -285,5 +277,5 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
   if (peak < 1e-5) throw new Error('목소리 변환에서 유효한 소리를 생성하지 못했습니다.')
   if (peak > 0.98) for (let i = 0; i < balanced.length; i++) balanced[i] *= 0.98 / peak
   progress(1)
-  return preservePauses(speech, balanced, rate)
+  return preservePauses(speech, balanced, rate, pauses)
 }

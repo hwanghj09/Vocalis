@@ -5,13 +5,14 @@ import { resample } from '../src/engine/audio'
 import { Chimera, DEFAULT_VOICE, SYNTH_RATE } from '../src/engine/chimera'
 import { estimateSpeechProsody } from '../src/engine/prosody'
 import { referenceProfile } from '../src/engine/reference-profile'
+import { matchSpeechPitch } from '../src/engine/speech-pitch'
 import { transferVoice } from '../src/engine/voice-transfer'
 
 const phraseSpacing = 0.75
 const startAt = 0.18
 const voicedDuration = 0.5
 
-function pitchRecording(center: number, spread: number, phase: number) {
+function pitchRecording(center: number, spread: number, phase: number, syllablePitch: number[] = []) {
   const samples = new Float32Array(5 * RATE)
   const pitch = (time: number) => {
     const at = (time - startAt) / phraseSpacing
@@ -19,7 +20,7 @@ function pitchRecording(center: number, spread: number, phase: number) {
     const elapsed = (at - syllable) * phraseSpacing
     const curve = Math.sin(2 * Math.PI * elapsed / voicedDuration + phase + syllable * 0.42)
       + 0.26 * Math.sin(2 * Math.PI * elapsed / voicedDuration * 2 + syllable * 0.55)
-    return center * 2 ** (spread * curve / 12)
+    return center * 2 ** ((spread * curve + (syllablePitch[syllable] ?? 0)) / 12)
   }
   for (let syllable = 0; syllable < 6; syllable++) {
     const onset = Math.round((startAt + syllable * phraseSpacing) * RATE)
@@ -55,6 +56,26 @@ describe('reference speech intonation', async () => {
     expect(estimateSpeechProsody(analyze(new Float32Array(RATE)).frames)).toBeUndefined()
   })
 
+  it('recovers speaking pitch from an unmarked take or a late sentence marker', () => {
+    const speech = pitchRecording(142, 3.4, 0.7).samples
+    const expected = estimateSpeechProsody(analyze(speech).frames)
+    expect(expected).toBeDefined()
+    const tones = [194, 201, 210, 216, 223, 225, 240]
+    const delay = tones.length * RATE
+    const recording = new Float32Array(delay + speech.length)
+    for (const [second, frequency] of tones.entries()) {
+      for (let i = 0; i < 0.8 * RATE; i++) recording[second * RATE + i] = 0.14 * Math.sin(2 * Math.PI * frequency * i / RATE)
+    }
+    recording.set(speech, delay)
+    const analysis = analyze(recording, recording.length / RATE)
+    expect(estimateSpeechProsody(analysis.frames.filter(frame => frame.time < delay / RATE))).toBeUndefined()
+    const unmarked = referenceProfile(analysis).prosody
+    expect(unmarked?.f0).toBeCloseTo(expected!.f0, 1)
+    expect(unmarked?.lower).toBeCloseTo(expected!.lower, 1)
+    expect(unmarked?.upper).toBeCloseTo(expected!.upper, 1)
+    expect(referenceProfile(analysis, [{ time: 0, section: 'vowels' }, { time: 11, section: 'sentences' }]).prosody).toEqual(unmarked)
+  })
+
   it('matches narrower and wider target contours on held-out speech while keeping word timing', () => {
     const results = [{ from: 133, to: 169, sourceSpread: 4.6, targetSpread: 2.2 },
       { from: 174, to: 141, sourceSpread: 2.1, targetSpread: 4.1 }].map(({ from, to, sourceSpread, targetSpread }) => {
@@ -86,6 +107,27 @@ describe('reference speech intonation', async () => {
       expect(result.matched.error).toBeLessThan(result.fixed.error * 0.65)
     }
   }, 30_000)
+
+  it('adapts the upper and lower pitch ranges independently in neural speech', () => {
+    const { samples } = pitchRecording(156, 2.1, 0.37, [-4, -2, 0, 2, 4, 0])
+    const measure = (audio: Float32Array) => estimateSpeechProsody(analyze(audio).frames)!
+    const original = measure(samples)
+    const reference = { f0: original.f0, lower: 1.3, upper: 6.8 }
+    const matched = matchSpeechPitch(samples, RATE, 0, reference, [])
+    const raised = matchSpeechPitch(samples, RATE, 4, reference, [])
+    const result = measure(matched)
+    expect(result.lower).toBeLessThan(original.lower - 0.20)
+    expect(result.upper).toBeGreaterThan(original.upper + 0.25)
+    expect(Math.abs(12 * Math.log2(result.f0 / original.f0))).toBeLessThan(0.6)
+    expect(12 * Math.log2(measure(raised).f0 / result.f0)).toBeCloseTo(4, 0)
+    expect(matched).toHaveLength(samples.length)
+    const gap = (audio: Float32Array) => audio.subarray(Math.round((startAt + 0.54) * RATE), Math.round((startAt + 0.68) * RATE))
+    expect(gap(matched)).toEqual(gap(samples))
+    expect(gap(raised)).toEqual(gap(samples))
+
+    const short = samples.slice(0, RATE)
+    expect(matchSpeechPitch(short, RATE, 0, reference, [])).toEqual(short)
+  })
 
   it('uses reference intonation in text without changing duration or disabling the pitch control', () => {
     const text = '오늘 하늘이 아주 맑아요. 오후에 같이 차 한 잔 마실까요? 그러면 이따가 만나요. 어디서 볼까요?'

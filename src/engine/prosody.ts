@@ -14,12 +14,12 @@ export function estimateSpeechProsody(frames: Frame[]): SpeechProsody | undefine
     if (!run || !prior || frame.time - prior.time > 0.065 || Math.abs(pitch - prior.pitch) > 4) runs.push([{ time: frame.time, pitch }])
     else run.push({ time: frame.time, pitch })
   }
-  // A sustained, nearly level calibration vowel should not dominate the statistics of speech.
+  // Held calibration vowels do not describe the ups and downs of spoken sentences.
   const pitches = runs.flatMap(run => {
     if (run.length < 4) return []
     const values = run.slice(1, -1).map(frame => frame.pitch)
     const held = run.at(-1)!.time - run[0].time > 0.5 && percentile(values, 0.9) - percentile(values, 0.1) < 0.65
-    return held ? Array<number>(10).fill(median(values)) : values
+    return held ? [] : values
   })
   if (pitches.length < 42) return undefined
   const center = median(pitches)
