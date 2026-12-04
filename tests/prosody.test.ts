@@ -5,7 +5,7 @@ import { resample } from '../src/engine/audio'
 import { Chimera, DEFAULT_VOICE, SYNTH_RATE } from '../src/engine/chimera'
 import { estimateSpeechProsody } from '../src/engine/prosody'
 import { referenceProfile } from '../src/engine/reference-profile'
-import { matchSpeechPitch } from '../src/engine/speech-pitch'
+import { improvesSpeechPitch, planSpeechPitch } from '../src/engine/speech-pitch'
 import { transferVoice } from '../src/engine/voice-transfer'
 
 const phraseSpacing = 0.75
@@ -113,8 +113,10 @@ describe('reference speech intonation', async () => {
     const measure = (audio: Float32Array) => estimateSpeechProsody(analyze(audio).frames)!
     const original = measure(samples)
     const reference = { f0: original.f0, lower: 1.3, upper: 6.8 }
-    const matched = matchSpeechPitch(samples, RATE, 0, reference, [])
-    const raised = matchSpeechPitch(samples, RATE, 4, reference, [])
+    const render = planSpeechPitch(samples, RATE, 0, reference, [])
+    const matched = render()
+    const retuned = render(true)
+    const raised = planSpeechPitch(samples, RATE, 4, reference, [])()
     const result = measure(matched)
     expect(result.lower).toBeLessThan(original.lower - 0.20)
     expect(result.upper).toBeGreaterThan(original.upper + 0.25)
@@ -123,10 +125,23 @@ describe('reference speech intonation', async () => {
     expect(matched).toHaveLength(samples.length)
     const gap = (audio: Float32Array) => audio.subarray(Math.round((startAt + 0.54) * RATE), Math.round((startAt + 0.68) * RATE))
     expect(gap(matched)).toEqual(gap(samples))
+    expect(gap(retuned)).toEqual(gap(samples))
     expect(gap(raised)).toEqual(gap(samples))
+    expect(retuned).toHaveLength(samples.length)
+    expect(measure(retuned).lower).toBeLessThan(original.lower)
+    expect(measure(retuned).upper).toBeGreaterThan(original.upper)
 
     const short = samples.slice(0, RATE)
-    expect(matchSpeechPitch(short, RATE, 0, reference, [])).toEqual(short)
+    expect(planSpeechPitch(short, RATE, 0, reference, [])(true)).toEqual(short)
+  })
+
+  it('checks the retuned waveform against the reference range and requested pitch', () => {
+    const reference = { f0: 150, lower: 3, upper: 4 }
+    const wanted = reference.f0 * 2 ** (4 / 12)
+    const baseline = { f0: wanted * 1.03, lower: 2, upper: 3 }
+    expect(improvesSpeechPitch(baseline, { f0: wanted, lower: 2.5, upper: 3.5 }, reference, 4)).toBe(true)
+    expect(improvesSpeechPitch(baseline, { f0: 150, lower: 3, upper: 4 }, reference, 4)).toBe(false)
+    expect(improvesSpeechPitch(baseline, { f0: wanted, lower: 6, upper: 6 }, reference, 4)).toBe(false)
   })
 
   it('uses reference intonation in text without changing duration or disabling the pitch control', () => {

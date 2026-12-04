@@ -1,10 +1,10 @@
 import { Tensor, type InferenceSession } from 'onnxruntime-web/wasm'
-import { percentile, RATE } from './analysis'
+import { analyze, percentile, RATE } from './analysis'
 import { resample } from './audio'
 import { transform } from './fft'
-import type { SpeechProsody } from './prosody'
+import { estimateSpeechProsody, type SpeechProsody } from './prosody'
 import { speakerFilterbank, speechMotion } from './speaker-fbank'
-import { matchSpeechPitch } from './speech-pitch'
+import { improvesSpeechPitch, planSpeechPitch } from './speech-pitch'
 import { acceptsTimbreCorrection, frameLevels, meanVoice, normalizeSpeakerLevel, refineTimbre, SPEAKER_CHANNELS, SPEAKER_PROFILE_REVISION, validVoiceprint,
   voiceSimilarity, type SpeakerProfile, type VoiceExample } from './speaker-profile'
 import { acceptsSpeakerMatch, compareSpeaker, makeVoiceprint, measureSpeaker } from './speaker-verifier'
@@ -230,6 +230,29 @@ function preservePauses(original: Float32Array, converted: Float32Array<ArrayBuf
   return converted
 }
 
+async function preferRetunedSpeech(engineUrl: string, source: Float32Array, baseline: Float32Array, trial: Float32Array, rate: number,
+  prosody: SpeechProsody, pitchSteps: number, voiceprint: number[]) {
+  const pitch = (wave: Float32Array) => estimateSpeechProsody(analyze(resample(wave, rate), wave.length / rate).frames)
+  const before = pitch(baseline), after = pitch(trial)
+  if (!before || !after || !improvesSpeechPitch(before, after, prosody, pitchSteps)) return false
+
+  const input = resample(source, rate, MODEL_RATE)
+  const total = Math.floor(input.length / HOP)
+  const { first, last } = total <= CHUNK_FRAMES ? { first: 0, last: total } : calibrationWindow(input, total)
+  const start = Math.round(first * HOP * rate / MODEL_RATE)
+  const end = total <= CHUNK_FRAMES ? source.length : Math.round(last * HOP * rate / MODEL_RATE)
+  const motion = speechMotion(speakerFilterbank(resample(source.subarray(start, end), rate)).features)
+  const session = await loadVoiceModel(engineUrl, 'campplus_q8')
+  try {
+    const score = async (wave: Float32Array) => {
+      const measured = await measureSpeaker(session, wave.subarray(start, end), rate)
+      return { likeness: voiceSimilarity(measured.voiceprint, voiceprint), articulation: voiceSimilarity(speechMotion(measured.features), motion) }
+    }
+    const original = await score(baseline), retuned = await score(trial)
+    return retuned.likeness >= original.likeness + 0.008 && retuned.articulation >= original.articulation - 0.008
+  } finally { await session.release() }
+}
+
 export type VoiceConversionOptions = { calibrate?: boolean; referenceProsody?: SpeechProsody | null; textTimbre?: boolean }
 
 export async function convertVoice(engineUrl: string, speech: Float32Array, rate: number, target: SpeakerProfile, pitchSteps: number,
@@ -268,14 +291,25 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
   } finally { await encoder.release() }
 
   const pauses = speechPauses(speech, rate)
-  const pitched = matchSpeechPitch(output.subarray(0, input.length), MODEL_RATE, pitchSteps, options.referenceProsody, pauses.map(pause => pause.start / rate))
-  const final = new Float32Array(speech.length)
-  const resized = resample(pitched, MODEL_RATE, rate)
-  final.set(resized.subarray(0, final.length))
-  const balanced = options.textTimbre ? matchVoiceBalance(final, rate, target.balance) : final
-  const peak = balanced.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
-  if (peak < 1e-5) throw new Error('목소리 변환에서 유효한 소리를 생성하지 못했습니다.')
-  if (peak > 0.98) for (let i = 0; i < balanced.length; i++) balanced[i] *= 0.98 / peak
+  const { referenceProsody, textTimbre } = options
+  const renderPitch = planSpeechPitch(output.subarray(0, input.length), MODEL_RATE, pitchSteps, referenceProsody, pauses.map(pause => pause.start / rate))
+  const finish = (usePulseSpacing = false) => {
+    const resized = resample(renderPitch(usePulseSpacing), MODEL_RATE, rate)
+    const final = new Float32Array(speech.length)
+    final.set(resized.subarray(0, final.length))
+    const balanced = textTimbre ? matchVoiceBalance(final, rate, target.balance) : final
+    const peak = balanced.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
+    if (peak < 1e-5) throw new Error('목소리 변환에서 유효한 소리를 생성하지 못했습니다.')
+    if (peak > 0.98) for (let i = 0; i < balanced.length; i++) balanced[i] *= 0.98 / peak
+    return preservePauses(speech, balanced, rate, pauses)
+  }
+  let result = finish()
+  if (textTimbre && referenceProsody && validVoiceprint(target.voiceprint)) {
+    try {
+      const trial = finish(true)
+      if (await preferRetunedSpeech(engineUrl, speech, result, trial, rate, referenceProsody, pitchSteps, target.voiceprint)) result = trial
+    } catch (error) { console.warn('Retuned speech verification unavailable', error) }
+  }
   progress(1)
-  return preservePauses(speech, balanced, rate, pauses)
+  return result
 }

@@ -70,7 +70,7 @@ function epochs(input: Float32Array, frames: Frame[], region: VoicedRegion, rate
 }
 
 export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: VoicedRegion[],
-  ratio: number | ((frequency: number, time: number, region: VoicedRegion) => number), rate = RATE) {
+  ratio: number | ((frequency: number, time: number, region: VoicedRegion) => number), rate = RATE, usePulseSpacing = false) {
   const output = new Float32Array(input)
   if (typeof ratio === 'number' && Math.abs(ratio - 1) < 0.005) return output
 
@@ -87,7 +87,7 @@ export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: 
       while (mark + 1 < marks.length && Math.abs(marks[mark + 1] - position) < Math.abs(marks[mark] - position)) mark++
       const source = marks[mark]
       const at = Math.round(position)
-      const width = Math.round(periodAt(frames, region, source, rate) * 1.12)
+      const width = Math.round(periodAt(frames, region, source, rate) * (usePulseSpacing ? 1.25 : 1.12))
       for (let delta = -width + 1; delta < width; delta++) {
         const i = at + delta - region.start
         const j = source + delta
@@ -96,7 +96,13 @@ export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: 
         sum[i] += input[j] * window
         weight[i] += window
       }
-      const period = periodAt(frames, region, position, rate)
+      let period = periodAt(frames, region, position, rate)
+      if (usePulseSpacing) {
+        const left = Math.max(0, mark - 1), right = Math.min(marks.length - 1, mark + 1)
+        const measured = (marks[right] - marks[left]) / (right - left)
+        // Blend in the spacing of the actual pulses, bounded by the frame's pitch estimate.
+        period += 0.55 * (Math.max(0.85 * period, Math.min(1.15 * period, measured)) - period)
+      }
       const localRatio = typeof ratio === 'number' ? ratio : ratio(rate / period, position / rate, region)
       position += Math.max(rate / 600, Math.min(rate / 60, period / localRatio))
     }
@@ -110,13 +116,13 @@ export function shiftVoicedPitch(input: Float32Array, frames: Frame[], regions: 
   return output
 }
 
-export function preserveBriefUnvoicedSounds(input: Float32Array, processed: Float32Array, frames: Frame[], regions: VoicedRegion[]) {
-  const step = Math.round(RATE * 0.005)
+export function preserveBriefUnvoicedSounds(input: Float32Array, processed: Float32Array<ArrayBuffer>, frames: Frame[], regions: VoicedRegion[], rate = RATE) {
+  const step = Math.round(rate * 0.005)
   for (const region of regions) {
     // A 40 ms pitch frame can straddle a stop or fricative. Test shorter
     // fragments against adjacent cycles before applying the voiced changes.
     const supported = (center: number) => {
-      const period = Math.round(periodAt(frames, region, center, RATE))
+      const period = Math.round(periodAt(frames, region, center, rate))
       const local = cycleCorrelation(input, center, period, step, region.start, region.end)
       return Math.max(0, Math.min(1, (local - 0.28) / 0.40))
     }
@@ -131,6 +137,7 @@ export function preserveBriefUnvoicedSounds(input: Float32Array, processed: Floa
       previous = next
     }
   }
+  return processed
 }
 
 export function cycleCorrelation(input: Float32Array, center: number, period: number, radius: number, start = 0, end = input.length) {

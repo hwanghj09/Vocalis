@@ -1,6 +1,6 @@
 import { analyze, percentile } from './analysis'
 import { resample } from './audio'
-import { cycleCorrelation, shiftVoicedPitch, voicedRegions } from './pitch-shift'
+import { cycleCorrelation, preserveBriefUnvoicedSounds, shiftVoicedPitch, voicedRegions } from './pitch-shift'
 import { estimateSpeechProsody, type SpeechProsody } from './prosody'
 import { clamp } from './spectral-envelope'
 
@@ -9,20 +9,20 @@ function ease(fraction: number) {
   return t * t * (3 - 2 * t)
 }
 
-export function matchSpeechPitch(samples: Float32Array<ArrayBuffer>, rate: number, steps: number, reference: SpeechProsody | null | undefined,
+export function planSpeechPitch(samples: Float32Array<ArrayBuffer>, rate: number, steps: number, reference: SpeechProsody | null | undefined,
   pauseStarts: number[]) {
   const referenceF0 = reference?.f0 ?? 0
   const useReference = referenceF0 >= 60 && referenceF0 <= 600
-  if (!steps && !useReference) return samples
+  if (!steps && !useReference) return () => samples
 
   const { frames } = analyze(resample(samples, rate), samples.length / rate)
   const spoken = useReference ? estimateSpeechProsody(frames) : undefined
-  const center = spoken ? clamp(0.85 * 12 * Math.log2(referenceF0 / spoken.f0), -3, 3) : 0
-  const base = clamp(steps, -12, 12) + center
-  const baseRatio = 2 ** (base / 12)
+  const difference = spoken ? 12 * Math.log2(referenceF0 / spoken.f0) : 0
+  const manual = clamp(steps, -12, 12)
   const regions = voicedRegions(frames, samples.length, rate)
+  const base = manual + clamp(0.85 * difference, -3, 3)
   if (!spoken || !reference || ![reference.lower, reference.upper].every(value => Number.isFinite(value) && value >= 0)) {
-    return shiftVoicedPitch(samples, frames, regions, baseRatio, rate)
+    return () => shiftVoicedPitch(samples, frames, regions, 2 ** (base / 12), rate)
   }
 
   const lower = clamp(reference.lower / Math.max(0.85, spoken.lower), 0.50, 1.67)
@@ -43,20 +43,32 @@ export function matchSpeechPitch(samples: Float32Array<ArrayBuffer>, rate: numbe
     return [region, { steps: voiced.length >= 3 ? percentile(voiced.map(frame => adjustment(frame.f0!)), 0.5) : 0, pause, final }]
   }))
   // Match the range only when a second of reliable speech is available away from long phrase endings.
-  if (supported < 50) return shiftVoicedPitch(samples, frames, regions, baseRatio, rate)
-
   const cycleWindow = Math.round(rate * 0.005)
-  return shiftVoicedPitch(samples, frames, regions, (frequency, time, region) => {
-    const { steps: anchor, pause, final } = anchors.get(region)!
-    if (final) return baseRatio
-    const onset = time - region.start / rate, release = region.end / rate - time
-    const inside = ease((onset - 0.0054) / 0.012) * ease((release - 0.0066) / 0.012)
-    const cadence = pause === undefined || time > pause ? 1 : ease((pause - time - 0.10) / 0.075)
-    const periodicity = cycleCorrelation(samples, Math.round(rate * time), Math.round(rate / frequency), cycleWindow)
-    const periodic = ease((periodicity - 0.41) / 0.43)
-    // The local component changes the size of a rise or fall. The region's
-    // median correction keeps the small pitch movements that shape its vowels.
-    const movement = 0.72 * anchor + 0.28 * adjustment(frequency)
-    return 2 ** ((base + movement * inside * cadence * periodic) / 12)
-  }, rate)
+  return (usePulseSpacing = false) => {
+    const shift = usePulseSpacing ? manual + clamp(difference, -3.8, 3.8) : base
+    const baseRatio = 2 ** (shift / 12)
+    const pitched = shiftVoicedPitch(samples, frames, regions, supported < 50 ? baseRatio : (frequency, time, region) => {
+      const { steps: anchor, pause, final } = anchors.get(region)!
+      if (final) return baseRatio
+      const onset = time - region.start / rate, release = region.end / rate - time
+      const inside = ease((onset - 0.0054) / 0.012) * ease((release - 0.0066) / 0.012)
+      const cadence = pause === undefined || time > pause ? 1 : ease((pause - time - 0.10) / 0.075)
+      const periodicity = cycleCorrelation(samples, Math.round(rate * time), Math.round(rate / frequency), cycleWindow)
+      const periodic = ease((periodicity - 0.41) / 0.43)
+      // The local component changes the size of a rise or fall. The region's
+      // median correction keeps the small pitch movements that shape its vowels.
+      const movement = 0.72 * anchor + 0.28 * adjustment(frequency)
+      return 2 ** ((shift + movement * inside * cadence * periodic) / 12)
+    }, rate, usePulseSpacing)
+    return usePulseSpacing ? preserveBriefUnvoicedSounds(samples, pitched, frames, regions, rate) : pitched
+  }
+}
+
+export function improvesSpeechPitch(before: SpeechProsody, after: SpeechProsody, reference: SpeechProsody, steps: number) {
+  const wanted = reference.f0 * 2 ** (clamp(steps, -12, 12) / 12)
+  const center = (f0: number) => 12 * Math.abs(Math.log2(f0 / wanted))
+  const range = (pitch: SpeechProsody) => (Math.abs(pitch.lower - reference.lower) + Math.abs(pitch.upper - reference.upper)) / 2
+  const centerGain = center(before.f0) - center(after.f0)
+  const rangeGain = range(before) - range(after)
+  return centerGain >= -0.15 && rangeGain >= -0.15 && centerGain + 0.7 * rangeGain >= 0.06
 }
