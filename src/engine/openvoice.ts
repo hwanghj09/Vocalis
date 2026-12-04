@@ -6,7 +6,7 @@ import { shiftVoicedPitch, voicedRegions } from './pitch-shift'
 import { estimateSpeechProsody } from './prosody'
 import { speakerFilterbank, speechMotion } from './speaker-fbank'
 import { clamp } from './spectral-envelope'
-import { acceptsTimbreCorrection, meanVoice, refineTimbre, SPEAKER_CHANNELS, SPEAKER_PROFILE_REVISION, validVoiceprint,
+import { acceptsTimbreCorrection, frameLevels, meanVoice, normalizeSpeakerLevel, refineTimbre, SPEAKER_CHANNELS, SPEAKER_PROFILE_REVISION, validVoiceprint,
   voiceSimilarity, type SpeakerProfile, type VoiceExample } from './speaker-profile'
 import { acceptsSpeakerMatch, compareSpeaker, makeVoiceprint, measureSpeaker } from './speaker-verifier'
 import { matchVoiceBalance, voiceBalance } from './voice-balance'
@@ -43,15 +43,6 @@ function spectrogram(samples: Float32Array, start: number, end: number) {
   return new Tensor('float32', result, [1, BINS, frames])
 }
 
-function frameLevels(samples: Float32Array, step: number) {
-  return Array.from({ length: Math.ceil(samples.length / step) }, (_, frame) => {
-    const part = samples.subarray(frame * step, (frame + 1) * step)
-    let energy = 0
-    for (const value of part) energy += value * value
-    return Math.sqrt(energy / part.length)
-  })
-}
-
 function speakerClips(samples: Float32Array, rate: number, limit = 4) {
   const step = Math.round(rate / 50)
   const rms = frameLevels(samples, step)
@@ -85,9 +76,10 @@ async function encodeSpeaker(session: InferenceSession, clips: ReturnType<typeof
 }
 
 export async function learnSpeaker(engineUrl: string, reference: Float32Array, start = 0): Promise<SpeakerProfile> {
-  const section = reference.subarray(Math.round(start * RATE))
+  const normalized = normalizeSpeakerLevel(reference, RATE)
+  const section = normalized.subarray(Math.round(start * RATE))
   const marked = start ? speakerClips(section, RATE, 6) : []
-  const clips = marked.length ? marked : speakerClips(reference, RATE, 6)
+  const clips = marked.length ? marked : speakerClips(normalized, RATE, 6)
   const session = await loadVoiceModel(engineUrl, 'openvoice_speaker')
   let values: number[]
   try { values = await encodeSpeaker(session, clips, RATE, true) }
@@ -98,7 +90,7 @@ export async function learnSpeaker(engineUrl: string, reference: Float32Array, s
     try { voiceprint = await makeVoiceprint(verifier, clips, RATE) }
     finally { await verifier.release() }
   } catch (error) { console.warn('Voice similarity model unavailable', error) }
-  const balance = voiceBalance(marked.length ? section : reference, RATE)
+  const balance = voiceBalance(marked.length ? reference.subarray(Math.round(start * RATE)) : reference, RATE)
   return { version: 'openvoice-v2', revision: SPEAKER_PROFILE_REVISION, values, voiceprint, balance }
 }
 
@@ -188,15 +180,17 @@ async function verifyCorrection(engineUrl: string, source: Float32Array, baselin
 }
 
 async function calibratedVoice(encoder: InferenceSession, render: RenderWindow, engineUrl: string, input: Float32Array,
-  total: number, source: number[], target: SpeakerProfile, baseline: Float32Array<ArrayBuffer>) {
+  total: number, source: number[], target: SpeakerProfile, baseline: Float32Array<ArrayBuffer>, textTimbre: boolean) {
   const { values, voiceprint } = target
   if (input.length < 2.1 * MODEL_RATE || voiceSimilarity(source, values) > 0.955) return undefined
-  const { first, last } = calibrationWindow(input, total)
+  if (textTimbre && !validVoiceprint(voiceprint)) return undefined
+  // Test the whole phrase when it already fits in one conversion window.
+  const { first, last } = textTimbre && total <= CHUNK_FRAMES ? { first: 0, last: total } : calibrationWindow(input, total)
   const initial = await render(first, last, baseline)
   const original = { first, last, samples: initial, timbre: baseline }
-  const measured = await encodeSpeaker(encoder, speakerClips(initial, MODEL_RATE), MODEL_RATE)
-  if (voiceSimilarity(measured, values) >= 0.95) return original
-  const timbre = refineTimbre(baseline, values, source, measured)
+  const measured = textTimbre ? undefined : await encodeSpeaker(encoder, speakerClips(initial, MODEL_RATE), MODEL_RATE)
+  if (measured && voiceSimilarity(measured, values) >= 0.95) return original
+  const timbre = measured ? refineTimbre(baseline, values, source, measured) : Float32Array.from(values)
   const trial = await render(first, last, timbre)
   const corrected = { first, last, samples: trial, timbre }
   if (validVoiceprint(voiceprint)) {
@@ -205,6 +199,7 @@ async function calibratedVoice(encoder: InferenceSession, render: RenderWindow, 
       if (await verifyCorrection(engineUrl, segment, initial, trial, voiceprint)) return corrected
     } catch (error) { console.warn('Voice similarity check unavailable', error) }
   }
+  if (!measured) return original
   const checked = await encodeSpeaker(encoder, speakerClips(trial, MODEL_RATE), MODEL_RATE)
   return acceptsTimbreCorrection(measured, checked, values, source) ? corrected : original
 }
@@ -244,7 +239,7 @@ function changePitch(signal: Float32Array<ArrayBuffer>, steps: number, reference
     : signal
 }
 
-export type VoiceConversionOptions = { calibrate?: boolean; referenceF0?: number; matchBalance?: boolean }
+export type VoiceConversionOptions = { calibrate?: boolean; referenceF0?: number; textTimbre?: boolean }
 
 export async function convertVoice(engineUrl: string, speech: Float32Array, rate: number, target: SpeakerProfile, pitchSteps: number,
   progress: (fraction: number) => void = () => {}, options: VoiceConversionOptions = {}) {
@@ -260,8 +255,8 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
       const render = voiceRenderer(converter, input, source, total)
       // Increase the source-to-reference difference modestly to reduce source leakage.
       const baseline = Float32Array.from(target.values, (value, i) => value + 0.3 * (value - source[i]))
-      const probe = options.calibrate
-        ? await calibratedVoice(encoder, render, engineUrl, input, total, source, target, baseline)
+      const probe = options.calibrate || options.textTimbre
+        ? await calibratedVoice(encoder, render, engineUrl, input, total, source, target, baseline, !!options.textTimbre)
           .catch(error => { console.warn('Voice timbre calibration unavailable', error) })
         : undefined
       const timbre = probe?.timbre ?? baseline
@@ -285,7 +280,7 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
   const final = new Float32Array(speech.length)
   const resized = resample(pitched, MODEL_RATE, rate)
   final.set(resized.subarray(0, final.length))
-  const balanced = options.matchBalance ? matchVoiceBalance(final, rate, target.balance) : final
+  const balanced = options.textTimbre ? matchVoiceBalance(final, rate, target.balance) : final
   const peak = balanced.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
   if (peak < 1e-5) throw new Error('목소리 변환에서 유효한 소리를 생성하지 못했습니다.')
   if (peak > 0.98) for (let i = 0; i < balanced.length; i++) balanced[i] *= 0.98 / peak

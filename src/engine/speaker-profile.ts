@@ -1,11 +1,32 @@
-import { median } from './analysis'
+import { median, percentile } from './analysis'
 import { clamp } from './spectral-envelope'
 
 export const SPEAKER_CHANNELS = 256
 export const VERIFY_CHANNELS = 192
-export const SPEAKER_PROFILE_REVISION = 3
+export const SPEAKER_PROFILE_REVISION = 4
 export type SpeakerProfile = { version: 'openvoice-v2'; values: number[]; revision?: number; voiceprint?: number[]; balance?: number[] }
 export type VoiceExample = { values: ArrayLike<number>; weight: number }
+
+export function frameLevels(samples: Float32Array, step: number) {
+  return Array.from({ length: Math.ceil(samples.length / step) }, (_, frame) => {
+    const part = samples.subarray(frame * step, (frame + 1) * step)
+    let energy = 0
+    for (const value of part) energy += value * value
+    return Math.sqrt(energy / part.length)
+  })
+}
+
+export function normalizeSpeakerLevel(samples: Float32Array, rate: number) {
+  const levels = frameLevels(samples, Math.round(rate / 50))
+  const floor = Math.max(0.00003, 0.075 * percentile(levels, 0.9))
+  const speech = levels.filter(level => level > floor)
+  if (speech.length < 14) return samples
+
+  // Use the level of spoken frames so leading or trailing silence cannot set the gain.
+  const peak = samples.reduce((largest, sample) => Math.max(largest, Math.abs(sample)), 0)
+  const gain = Math.min(0.98 / peak, clamp(0.058 / percentile(speech, 0.6), 0.28, 10))
+  return samples.map(sample => sample * gain)
+}
 
 export function voiceSimilarity(a: ArrayLike<number>, b: ArrayLike<number>) {
   let dot = 0, aPower = 0, bPower = 0

@@ -86,7 +86,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
               const { makeKoreanSpeech, KOREAN_SPEECH_RATE } = await import('./korean-speech')
               const spoken = await makeKoreanSpeech(data.wasm, text, fraction => progress(0.27 * fraction))
               const converted = await recordedSpeech(data.wasm, spoken, KOREAN_SPEECH_RATE, data.pitchSteps, speaker,
-                fraction => progress(0.27 + 0.73 * fraction), { referenceF0: data.prosody?.f0, matchBalance: true })
+                fraction => progress(0.27 + 0.73 * fraction), { referenceF0: data.prosody?.f0, textTimbre: true })
               if (converted) return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
             } catch (error) { console.warn('Korean neural pronunciation unavailable', error) }
           }

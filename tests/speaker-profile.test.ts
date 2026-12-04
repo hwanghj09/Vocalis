@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptsTimbreCorrection, meanVoice, refineTimbre, SPEAKER_CHANNELS, validSpeaker } from '../src/engine/speaker-profile'
+import { acceptsTimbreCorrection, meanVoice, normalizeSpeakerLevel, refineTimbre, SPEAKER_CHANNELS, validSpeaker } from '../src/engine/speaker-profile'
 import { acceptsSpeakerMatch } from '../src/engine/speaker-verifier'
 import { matchVoiceBalance, voiceBalance } from '../src/engine/voice-balance'
 
@@ -25,6 +25,19 @@ describe('speaker profile calibration', () => {
     expect(meanVoice([{ values, weight: 2 }], true)).toEqual(values)
     expect(validSpeaker({ version: 'openvoice-v2', values })).toBe(true)
     expect(validSpeaker({ version: 'openvoice-v2', values: profile(NaN) })).toBe(false)
+  })
+
+  it('extracts the same normalized signal at different recording levels with silence present', () => {
+    const rate = 16000
+    const recording = new Float32Array(3 * rate)
+    const voice = Float32Array.from({ length: rate }, (_, i) => 0.14 * Math.sin(2 * Math.PI * 179 * i / rate))
+    recording.set(voice, rate)
+    const normal = normalizeSpeakerLevel(recording, rate)
+    const quiet = normalizeSpeakerLevel(recording.map(sample => sample * 0.15), rate)
+    expect(quiet).toHaveLength(recording.length)
+    expect(quiet.subarray(0, rate).every(sample => sample === 0)).toBe(true)
+    expect(normal.every((sample, index) => Math.abs(sample - quiet[index]) < 1e-7)).toBe(true)
+    expect(recording.slice(rate, 2 * rate)).toEqual(voice)
   })
 
   it('accepts a stronger target match and rejects an increase in source voice leakage', () => {
