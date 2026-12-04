@@ -236,20 +236,22 @@ async function preferRetunedSpeech(engineUrl: string, source: Float32Array, base
   const before = pitch(baseline), after = pitch(trial)
   if (!before || !after || !improvesSpeechPitch(before, after, prosody, pitchSteps)) return false
 
-  const input = resample(source, rate, MODEL_RATE)
-  const total = Math.floor(input.length / HOP)
-  const { first, last } = total <= CHUNK_FRAMES ? { first: 0, last: total } : calibrationWindow(input, total)
-  const start = Math.round(first * HOP * rate / MODEL_RATE)
-  const end = total <= CHUNK_FRAMES ? source.length : Math.round(last * HOP * rate / MODEL_RATE)
-  const motion = speechMotion(speakerFilterbank(resample(source.subarray(start, end), rate)).features)
+  // A change near the end of a long utterance can be missed by a single probe.
+  const windows = Math.ceil(source.length / (CHUNK_FRAMES * HOP * rate / MODEL_RATE))
   const session = await loadVoiceModel(engineUrl, 'campplus_q8')
   try {
-    const score = async (wave: Float32Array) => {
-      const measured = await measureSpeaker(session, wave.subarray(start, end), rate)
-      return { likeness: voiceSimilarity(measured.voiceprint, voiceprint), articulation: voiceSimilarity(speechMotion(measured.features), motion) }
+    for (let window = 0; window < windows; window++) {
+      const start = Math.round(window * source.length / windows)
+      const end = Math.round((window + 1) * source.length / windows)
+      const motion = speechMotion(speakerFilterbank(resample(source.subarray(start, end), rate)).features)
+      const score = async (wave: Float32Array) => {
+        const measured = await measureSpeaker(session, wave.subarray(start, end), rate)
+        return { likeness: voiceSimilarity(measured.voiceprint, voiceprint), articulation: voiceSimilarity(speechMotion(measured.features), motion) }
+      }
+      const original = await score(baseline), retuned = await score(trial)
+      if (retuned.likeness < original.likeness + 0.008 || retuned.articulation < original.articulation - 0.008) return false
     }
-    const original = await score(baseline), retuned = await score(trial)
-    return retuned.likeness >= original.likeness + 0.008 && retuned.articulation >= original.articulation - 0.008
+    return true
   } finally { await session.release() }
 }
 
