@@ -80,6 +80,8 @@ export async function verifyLiveTract(page) {
   await button('내 발성기관으로 말하기').click()
   const panel = page.getByRole('group', { name: '발성기관 실시간 합성' })
   const view = panel.getByRole('img')
+  // Wait for the initial drawing before using its pixels to check restoration.
+  await page.waitForFunction(() => document.querySelector('.live-tract canvas')?.height > 150)
   const initial = await view.evaluate(canvas => canvas.toDataURL())
   const baseF0 = parseFloat(await panel.locator('strong').innerText())
   const reset = button('기준값으로 되돌리기')
@@ -144,7 +146,7 @@ export async function verifyLiveTract(page) {
   await page.waitForFunction(() => window.tractCapture.context.state === 'running' && window.tractCapture.blocks.some(block => block.some(value => Math.abs(value) > 0.0002)))
   const jaw = panel.getByRole('slider', { name: '턱 벌리기' })
   await tap(jaw, true)
-  assert.ok(Number(await jaw.inputValue()) > 0)
+  await page.waitForFunction(() => Number(document.querySelector('.live-tract input[aria-label="턱 벌리기"]')?.value) > 0)
   await tap(button('텍스트로 말하기'))
   await page.waitForFunction(() => window.tractCapture.context.state === 'closed')
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false })

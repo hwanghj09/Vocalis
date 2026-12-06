@@ -315,6 +315,12 @@ try {
   assert.ok(prefixPower(cleanupWave, 6000) < 0.25 * prefixPower(noisyReference, 6000))
   assert.deepEqual(errors, [])
   console.log('Browser smoke passed: self-paced and long recording, noise reduction and WAV export, saved speaker profile, 3D model, browser-local voice model synthesis and conversion, recovery, and mobile.')
+} catch (error) {
+  if (process.env.GITHUB_ACTIONS) {
+    const message = String(error.stack ?? error).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
+    console.error(`::error title=Browser smoke test::${message}`)
+  }
+  throw error
 } finally {
   await browser?.close()
   server.kill()
