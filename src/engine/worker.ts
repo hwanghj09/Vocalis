@@ -83,10 +83,24 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
           if (speaker && hasHangul(text) && !hasLatin(text)) {
             try {
+              const convert = (samples: Float32Array, rate: number, start: number, end: number, retainConsonants = false) =>
+                recordedSpeech(data.wasm, samples, rate, data.pitchSteps, speaker, fraction => progress(start + (end - start) * fraction),
+                  { referenceProsody: data.prosody, textTimbre: true, retainConsonants })
+              let fallbackStart = 0
+              try {
+                const { makeSupertonicSpeech, SUPERTONIC_SPEECH_RATE } = await import('./supertonic')
+                const { preservesSpeechDetail } = await import('./consonant-detail')
+                const draft = await makeSupertonicSpeech(data.wasm, text, fraction => progress(0.24 * fraction))
+                fallbackStart = 0.72
+                const converted = await convert(draft, SUPERTONIC_SPEECH_RATE, 0.24, fallbackStart, true)
+                if (converted && preservesSpeechDetail(draft, converted.samples, converted.rate)) {
+                  return { ...converted, pronunciation: 'korean-supertonic' } satisfies GeneratedVoice
+                }
+              } catch (error) { console.warn('Supertonic Korean pronunciation unavailable', error) }
               const { makeKoreanSpeech, KOREAN_SPEECH_RATE } = await import('./korean-speech')
-              const spoken = await makeKoreanSpeech(data.wasm, text, fraction => progress(0.27 * fraction))
-              const converted = await recordedSpeech(data.wasm, spoken, KOREAN_SPEECH_RATE, data.pitchSteps, speaker,
-                fraction => progress(0.27 + 0.73 * fraction), { referenceProsody: data.prosody, textTimbre: true })
+              const fallbackSynthesis = fallbackStart + 0.27 * (1 - fallbackStart)
+              const spoken = await makeKoreanSpeech(data.wasm, text, fraction => progress(fallbackStart + (fallbackSynthesis - fallbackStart) * fraction))
+              const converted = await convert(spoken, KOREAN_SPEECH_RATE, fallbackSynthesis, 1)
               if (converted) return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
             } catch (error) { console.warn('Korean neural pronunciation unavailable', error) }
           }

@@ -167,6 +167,7 @@ export function VoiceStudio(props: Props) {
               <textarea rows={5} maxLength={MAX_SPEECH_TEXT} value={text} onChange={event => setText(event.target.value)} placeholder="한글이나 영어로 원하는 말을 적어 보세요." />
             </label>
             <button className="button primary full" disabled={!model || !enabled || !text.trim()} onClick={() => props.onSpeak(text)}><Volume2 size={17} />텍스트 음성 만들기</button>
+            <p className="small muted">한국어 합성에는 <a href={import.meta.env.BASE_URL + 'licenses/supertonic-3.txt'} target="_blank" rel="noreferrer">모델 이용 조건</a>이 적용됩니다.</p>
           </> : <>
             <InputControls input={speech} />
             <p className="small muted">최대 {MAX_INPUT_SECONDS}초까지 원래 말과 쉼을 유지하며 음높이와 공명 특성을 바꿉니다.</p>

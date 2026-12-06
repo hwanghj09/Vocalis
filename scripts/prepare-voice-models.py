@@ -20,6 +20,11 @@ SPEAKER_VERIFIER_SHA = '53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc136667
 KOREAN_PACKAGE = 'vits-mimic3-ko_KO-kss_low'
 KOREAN_RELEASE = f'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{KOREAN_PACKAGE}.tar.bz2'
 KOREAN_SHA = 'f015d1d15a52ed00d6fe22757c5ef4a74283c53daf829c838fa5c22616ed789c'
+SUPERTONIC_PACKAGE = 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11'
+SUPERTONIC_RELEASE = f'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{SUPERTONIC_PACKAGE}.tar.bz2'
+SUPERTONIC_SHA = '82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427'
+SUPERTONIC_FILES = ('duration_predictor.int8.onnx', 'text_encoder.int8.onnx', 'vector_estimator.int8.onnx',
+                    'vocoder.int8.onnx', 'unicode_indexer.bin', 'voice.bin')
 ESPEAK_RELEASE = 'https://raw.githubusercontent.com/echogarden-project/espeak-ng-emscripten/ea36b43595facf07f1c5dc487b9f0de3340c1b5e/'
 ESPEAK_ASSETS = {
     'espeak-ng.js': '3502d997af2640e54518a06845776c8507bfeebd8ff75f80176370e35de9896b',
@@ -95,4 +100,19 @@ if __name__ == '__main__':
         phonemizer = [download(ESPEAK_RELEASE + name, name, sha, work) for name, sha in ESPEAK_ASSETS.items()]
         for asset in [speaker, packed, packed_verifier, korean, korean_tokens, *phonemizer]:
             asset.replace(OUTPUT / asset.name)
-        print('OpenVoice V2, CAM++ and Korean speech models ready.')
+        supertonic_archive = download(SUPERTONIC_RELEASE, 'supertonic.tar.bz2', SUPERTONIC_SHA, work)
+        supertonic = work / 'supertonic'
+        supertonic.mkdir()
+        wanted = {f'{SUPERTONIC_PACKAGE}/{name}': name for name in SUPERTONIC_FILES}
+        with open_tar(supertonic_archive, 'r|bz2') as archive:
+            for member in archive:
+                name = wanted.get(member.name)
+                if not name or not member.isfile():
+                    continue
+                with archive.extractfile(member) as source, (supertonic / name).open('wb') as target:
+                    copyfileobj(source, target)
+        destination = OUTPUT / supertonic.name
+        destination.mkdir(exist_ok=True)
+        for name in SUPERTONIC_FILES:
+            (supertonic / name).replace(destination / name)
+        print('OpenVoice V2, CAM++, Supertonic 3 and Korean fallback models ready.')

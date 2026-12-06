@@ -180,7 +180,9 @@ try {
   const referencePlayer = page.locator('section').filter({ has: page.getByRole('heading', { name: '1. 내 목소리 녹음', exact: true }) })
   assert.ok(Number(await referencePlayer.getByRole('slider', { name: '재생 위치' }).getAttribute('max')) >= 21)
   await page.getByRole('img', { name: '드래그하여 회전하는 CHIMERA 성도 단면 3D 모델' }).waitFor()
+  const koreanModel = page.waitForResponse(response => response.url().endsWith('/voice-models/supertonic/vector_estimator.int8.onnx') && response.ok())
   await button('모델 소리 듣기').click()
+  await koreanModel
   await page.getByText('기준 모델 합성음', { exact: true }).waitFor({ timeout: 90_000 })
   await page.getByText('녹음 기반 합성', { exact: true }).waitFor()
   const exampleAudio = page.locator('.player').filter({ hasText: '기준 모델 합성음' }).locator('audio')
@@ -193,7 +195,7 @@ try {
   await button('텍스트 음성 만들기').click()
   await page.getByText('텍스트 합성 음성', { exact: true }).waitFor({ timeout: 90_000 })
   await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
-  assert.equal(await page.locator('.studio-result').getAttribute('data-pronunciation'), 'korean-vits')
+  assert.match(await page.locator('.studio-result').getAttribute('data-pronunciation') ?? '', /^korean-(supertonic|vits)$/)
   const [spoken] = await Promise.all([page.waitForEvent('download'), button('WAV 저장').click()])
   assert.equal(spoken.suggestedFilename(), 'Vocalis-spoken-synthetic-voice.wav')
   const typed = await readFile(await spoken.path())
@@ -277,7 +279,7 @@ try {
   await message.fill('안녕하세요.')
   await button('텍스트 음성 만들기').click()
   await page.locator('.studio-result').getByText('녹음 기반 합성', { exact: true }).waitFor()
-  assert.equal(await page.locator('.studio-result').getAttribute('data-pronunciation'), 'korean-vits')
+  assert.match(await page.locator('.studio-result').getAttribute('data-pronunciation') ?? '', /^korean-(supertonic|vits)$/)
   await page.getByText('녹음 음색 모델 준비', { exact: true }).waitFor()
   await button('녹음으로 모델 다시 맞추기').waitFor({ state: 'hidden' })
 

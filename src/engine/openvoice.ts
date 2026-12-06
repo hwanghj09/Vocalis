@@ -2,6 +2,7 @@ import { Tensor, type InferenceSession } from 'onnxruntime-web/wasm'
 import { analyze, percentile, RATE } from './analysis'
 import { resample } from './audio'
 import { transform } from './fft'
+import { restoreConsonantDetail } from './consonant-detail'
 import { estimateSpeechProsody, type SpeechProsody } from './prosody'
 import { speakerFilterbank, speechMotion } from './speaker-fbank'
 import { improvesSpeechPitch, planSpeechPitch } from './speech-pitch'
@@ -255,7 +256,7 @@ async function preferRetunedSpeech(engineUrl: string, source: Float32Array, base
   } finally { await session.release() }
 }
 
-export type VoiceConversionOptions = { calibrate?: boolean; referenceProsody?: SpeechProsody | null; textTimbre?: boolean }
+export type VoiceConversionOptions = { calibrate?: boolean; referenceProsody?: SpeechProsody | null; textTimbre?: boolean; retainConsonants?: boolean }
 
 export async function convertVoice(engineUrl: string, speech: Float32Array, rate: number, target: SpeakerProfile, pitchSteps: number,
   progress: (fraction: number) => void = () => {}, options: VoiceConversionOptions = {}) {
@@ -312,6 +313,7 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
       if (await preferRetunedSpeech(engineUrl, speech, result, trial, rate, referenceProsody, pitchSteps, target.voiceprint)) result = trial
     } catch (error) { console.warn('Retuned speech verification unavailable', error) }
   }
+  if (options.retainConsonants) restoreConsonantDetail(speech, result, rate)
   progress(1)
   return result
 }

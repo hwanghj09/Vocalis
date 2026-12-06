@@ -58,7 +58,7 @@ Voice Studio는 아·에·이·오·우·어·으의 일곱 모음을 지원합�
 
 기본 생성 경로는 OpenVoice V2의 화자 인코더와 음색 변환기를 사용합니다. 잡음을 줄인 기준 녹음에서 최대 여섯 개의 짧은 발화 구간을 골라 256개 화자 특징을 얻습니다. 유효 발화가 길고 다른 구간에서도 유사한 특징을 보이는 구간에 더 많은 가중치를 줍니다. 대본에서 문장 시작이 기록되면 문장 구간을 우선합니다. 저장된 녹음이 있으면 이전 모델을 처음 사용할 때 이 방식으로 화자 특징을 갱신합니다. [Qin 등, OpenVoice](https://arxiv.org/abs/2312.01479) · [OpenVoice V2](https://github.com/myshell-ai/OpenVoice)
 
-한국어 텍스트는 eSpeak NG에서 얻은 음소를 Mimic 3 VITS에 넣어 22.05 kHz 발음 파형을 만듭니다. 단어 경계와 짧은 쉼에 KSS 모델 학습 때 쓰인 기호를 사용합니다. 기준 녹음과 변환 출력 양쪽에서 안정적인 음높이를 측정할 수 있으면, 출력의 음높이 중앙값을 기준에 최대 3반음까지 맞춥니다. 음높이 슬라이더의 조절량은 그 위에 적용합니다. 영어와 혼합 텍스트에는 CHIMERA를 사용합니다. [Mimic 3 한국어 모델](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ko_KO/kss_low) · [Mimic 3 음소 처리 구현](https://github.com/MycroftAI/mimic3/blob/da0f2fcbed5e8e6ada23739e39556408bd4d1bcc/mimic3_tts/voice.py)
+한국어 텍스트는 한글 자모와 문장부호를 입력으로 받는 Supertonic 3에서 발음 파형을 만들고 22.05 kHz로 변환합니다. OpenVoice 변환에서 약해진 자음의 고주파 성분을 원래 시간 위치에서 일부 복원합니다. 최종 소리의 스펙트럼 변화가 발음 파형과 지나치게 다르거나 모델 사용이 어려우면 eSpeak NG와 Mimic 3 VITS 경로를 사용합니다. 영어와 혼합 텍스트에는 CHIMERA를 사용합니다. [Supertonic 3](https://github.com/supertone-oss-archive/supertonic) · [Mimic 3 한국어 모델](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/ko_KO/kss_low) · [발음과 음색 비교](pronunciation-comparison/README.md)
 
 OpenVoice 변환기는 22.05 kHz 선형 스펙트럼과 입출력 화자 특징을 사용해 음색을 바꿉니다. 입력 화자의 음색이 남는 정도를 줄이기 위해 화자 특징 사이의 차이를 1.3배 적용합니다. 따라 말하기는 정제한 내용 파형을 사용합니다. 변환 길이를 입력과 맞추고 원래 쉼을 복원합니다. 음높이 슬라이더를 움직였을 때는 변환 후 음높이를 조절합니다. [OpenVoice V2 ONNX 구현](https://github.com/santiquiroz/port-openvoice-onnx)
 
