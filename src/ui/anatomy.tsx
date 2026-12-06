@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react'
 import type { Point, Tract } from '../engine/chimera'
 import { Canvas } from './charts'
 
-export function Profile({ tract }: { tract: Tract }) {
-  return <Canvas label="CHIMERA 발성 기관 측면 단면" height={325} paint={(ctx, w, h) => {
+export function Profile({ tract, height = 325 }: { tract: Tract; height?: number }) {
+  return <Canvas label="CHIMERA 발성 기관 측면 단면" height={height} paint={(ctx, w, h) => {
     const points = [...tract.outer, ...tract.inner, ...tract.nasalCavity, ...tract.tongue]
     const minX = Math.min(...points.map(p => p.x)), maxX = Math.max(...points.map(p => p.x))
     const minY = Math.min(...points.map(p => p.y)), maxY = Math.max(...points.map(p => p.y))

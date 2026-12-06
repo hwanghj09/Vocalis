@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
+import { captureLiveTract, verifyLiveTract } from './live-tract-smoke.mjs'
 
 function pcmWave(samples) {
   const data = Buffer.alloc(44 + samples.length * 2)
@@ -68,6 +69,7 @@ try {
   }
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--enable-unsafe-swiftshader', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + microphone] })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+  await captureLiveTract(page)
   page.setDefaultTimeout(30_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -177,6 +179,7 @@ try {
   await page.getByText('녹음 음색 모델 준비', { exact: true }).waitFor()
   const learnedTimbre = page.getByText(/녹음 음색 반영 · 모음 [1-7]종 · 말할 때의 음높이 변화 반영/)
   await learnedTimbre.waitFor()
+  await verifyLiveTract(page)
   const referencePlayer = page.locator('section').filter({ has: page.getByRole('heading', { name: '1. 내 목소리 녹음', exact: true }) })
   assert.ok(Number(await referencePlayer.getByRole('slider', { name: '재생 위치' }).getAttribute('max')) >= 21)
   await page.getByRole('img', { name: '드래그하여 회전하는 CHIMERA 성도 단면 3D 모델' }).waitFor()

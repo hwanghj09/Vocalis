@@ -426,7 +426,7 @@ export default function App() {
         }}
         promptLine={recording?.kind === 'reference' && recordingGuide.current ? promptLine : undefined}
         onPromptLine={movePrompt}
-        model={model} pitch={pitch} pitchSteps={pitchSteps} enabled={canWork}
+        model={model} wasm={WASM} pitch={pitch} pitchSteps={pitchSteps} enabled={canWork}
         preview={model && modelAudio} spoken={model && spoken} converted={model && speechConsent ? converted : undefined}
         canBuild={canBuild}
         currentId={session.id} models={stored.filter(item => item.consent && !item.demo && item.inverse)

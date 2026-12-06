@@ -7,6 +7,7 @@ import { download } from '../engine/sessions'
 import { MAX_SPEECH_TEXT } from '../engine/speech-text'
 import { RECORDING_VOWELS } from '../engine/vowel-calibration'
 import { Profile, Tract3D } from './anatomy'
+import { LiveTract } from './LiveTract'
 import { Card, fmt, Player } from './shared'
 
 export type VoiceClip = { blob: Blob; name: string; duration: number; cleaned?: Blob; method?: GeneratedVoice['method'];
@@ -16,7 +17,7 @@ type Input = {
   onConsent: (consent: boolean) => void; onFile: (file: File) => void; onRecord: () => void; onStop: () => void
 }
 type Props = {
-  reference: Input; speech: Input; model?: Inverse; pitch: number; pitchSteps: number
+  reference: Input; speech: Input; model?: Inverse; wasm: string; pitch: number; pitchSteps: number
   preview?: VoiceClip; spoken?: VoiceClip; converted?: VoiceClip; enabled: boolean; canBuild: boolean
   promptLine?: number; onPromptLine: (line: number) => void
   models: { id: string; name: string }[]; currentId: string
@@ -88,7 +89,7 @@ function InputControls({ input, reference = false }: { input: Input; reference?:
 
 export function VoiceStudio(props: Props) {
   const { reference, speech, model, pitch, pitchSteps, preview, spoken, converted, enabled, promptLine } = props
-  const [mode, setMode] = useState<'text' | 'speech'>('text')
+  const [mode, setMode] = useState<'text' | 'speech' | 'tract'>('text')
   const [text, setText] = useState('안녕하세요. 제 목소리로 읽어 드릴게요.')
   const [section, setSection] = useState(false)
   const script = useRef<HTMLDivElement>(null)
@@ -152,32 +153,37 @@ export function VoiceStudio(props: Props) {
           {model.calibration?.vowels === 1 && <p className="small muted">다른 모음도 또렷하게 발음하면 여러 구간으로 목소리를 맞출 수 있습니다.</p>}
         </div> : <div className="studio-model-empty" aria-hidden="true"><Box size={42} /></div>}
       </Card>
-      <Card title="3. 음성 만들기" detail="텍스트나 다른 녹음을 내 발성 모델로 재생합니다." action={<AudioLines size={19} className="teal-text" />}>
+      <Card title="3. 음성 만들기" action={<AudioLines size={19} className="teal-text" />}>
         <div className="panel-body">
           <div className="studio-mode" aria-label="음성 만드는 방식">
             <button className="button" aria-pressed={mode === 'text'} onClick={() => setMode('text')}><Type size={17} />텍스트로 말하기</button>
             <button className="button" aria-pressed={mode === 'speech'} onClick={() => setMode('speech')}><Mic size={16} />녹음 따라 말하기</button>
+            <button className="button" aria-pressed={mode === 'tract'} onClick={() => setMode('tract')}><AudioLines size={16} />내 발성기관으로 말하기</button>
           </div>
-          <label className="slider studio-pitch">
-            <span>음높이 <strong>{model ? fmt(pitch, 0) + ' Hz' : '기준 모델 필요'}{pitchSteps ? ' · ' + (pitchSteps > 0 ? '+' : '') + pitchSteps + ' 반음' : ''}</strong></span>
-            <input type="range" aria-label="음높이 조절" min="-12" max="12" step="1" value={pitchSteps} disabled={!model || !enabled} onChange={event => props.onPitch(Number(event.target.value))} />
-          </label>
-          {mode === 'text' ? <>
-            <label className="field"><span className="studio-text-label">읽을 문장 <small>{text.length}/{MAX_SPEECH_TEXT}</small></span>
-              <textarea rows={5} maxLength={MAX_SPEECH_TEXT} value={text} onChange={event => setText(event.target.value)} placeholder="한글이나 영어로 원하는 말을 적어 보세요." />
+          {mode === 'tract' ? (model
+            ? <LiveTract key={props.currentId} model={model} wasm={props.wasm} enabled={enabled} />
+            : <p className="small muted">기준 음성을 녹음하거나 저장한 목소리를 불러오세요.</p>) : <>
+            <label className="slider studio-pitch">
+              <span>음높이 <strong>{model ? fmt(pitch, 0) + ' Hz' : '기준 모델 필요'}{pitchSteps ? ' · ' + (pitchSteps > 0 ? '+' : '') + pitchSteps + ' 반음' : ''}</strong></span>
+              <input type="range" aria-label="음높이 조절" min="-12" max="12" step="1" value={pitchSteps} disabled={!model || !enabled} onChange={event => props.onPitch(Number(event.target.value))} />
             </label>
-            <button className="button primary full" disabled={!model || !enabled || !text.trim()} onClick={() => props.onSpeak(text)}><Volume2 size={17} />텍스트 음성 만들기</button>
-            <p className="small muted">한국어 합성에는 <a href={import.meta.env.BASE_URL + 'licenses/supertonic-3.txt'} target="_blank" rel="noreferrer">모델 이용 조건</a>이 적용됩니다.</p>
-          </> : <>
-            <InputControls input={speech} />
-            <p className="small muted">최대 {MAX_INPUT_SECONDS}초까지 원래 말과 쉼을 유지하며 음높이와 공명 특성을 바꿉니다.</p>
-            {speech.clip && <button className="button danger" disabled={!enabled} onClick={props.onClearSpeech}><Trash2 size={15} />내용 음성 지우기</button>}
-            <button className="button primary full" disabled={!model || !enabled || !speech.clip || !speech.consent} onClick={props.onConvert}><AudioLines size={17} />기준 목소리로 변환</button>
+            {mode === 'text' ? <>
+              <label className="field"><span className="studio-text-label">읽을 문장 <small>{text.length}/{MAX_SPEECH_TEXT}</small></span>
+                <textarea rows={5} maxLength={MAX_SPEECH_TEXT} value={text} onChange={event => setText(event.target.value)} placeholder="한글이나 영어로 원하는 말을 적어 보세요." />
+              </label>
+              <button className="button primary full" disabled={!model || !enabled || !text.trim()} onClick={() => props.onSpeak(text)}><Volume2 size={17} />텍스트 음성 만들기</button>
+              <p className="small muted">한국어 합성에는 <a href={import.meta.env.BASE_URL + 'licenses/supertonic-3.txt'} target="_blank" rel="noreferrer">모델 이용 조건</a>이 적용됩니다.</p>
+            </> : <>
+              <InputControls input={speech} />
+              <p className="small muted">최대 {MAX_INPUT_SECONDS}초까지 원래 말과 쉼을 유지하며 음높이와 공명 특성을 바꿉니다.</p>
+              {speech.clip && <button className="button danger" disabled={!enabled} onClick={props.onClearSpeech}><Trash2 size={15} />내용 음성 지우기</button>}
+              <button className="button primary full" disabled={!model || !enabled || !speech.clip || !speech.consent} onClick={props.onConvert}><AudioLines size={17} />기준 목소리로 변환</button>
+            </>}
+            {rendered && <div className="studio-result" data-pronunciation={rendered.pronunciation}>
+              <span className="chip orange-text">{rendered.method === 'neural' ? '녹음 기반 합성' : '물리 모델 합성'}</span>
+              <ClipPlayer clip={rendered} fileName={mode === 'text' ? 'Vocalis-spoken-synthetic-voice.wav' : 'Vocalis-converted-synthetic-voice.wav'} />
+            </div>}
           </>}
-          {rendered && <div className="studio-result" data-pronunciation={rendered.pronunciation}>
-            <span className="chip orange-text">{rendered.method === 'neural' ? '녹음 기반 합성' : '물리 모델 합성'}</span>
-            <ClipPlayer clip={rendered} fileName={mode === 'text' ? 'Vocalis-spoken-synthetic-voice.wav' : 'Vocalis-converted-synthetic-voice.wav'} />
-          </div>}
         </div>
       </Card>
     </div>

@@ -13,6 +13,9 @@ export type Vowel = typeof VOWELS[number]
 export type Voice = { body: number; vowel: Vowel; f0: number; pressure: number; nasal: number; jaw: number }
 export type CalibrationVoice = Omit<Voice, 'vowel'> & { vowel: CalibrationVowel }
 export const DEFAULT_VOICE: Voice = { body: 0.2, vowel: 'a', f0: 145, pressure: 7.2, nasal: 0, jaw: 0 }
+export type TractControls = { tongue: number; lips: number; jaw: number; pitch: number }
+export const NEUTRAL_CONTROLS: TractControls = { tongue: 0, lips: 0, jaw: 0, pitch: 0 }
+export const tractPitch = (voice: Voice, semitones: number) => clamp(voice.f0 * 2 ** (semitones / 12), 60, 600)
 export type Point = { x: number; y: number }
 export type Tract = {
   length: number; outer: Point[]; inner: Point[]; tongue: Point[]; nasalCavity: Point[];
@@ -110,6 +113,76 @@ export class Chimera {
     return this.withModel(voice, args => ({
       tract: this.call<Tract>('frame', args), transfer: this.call<Transfer>('transfer', args),
     }), adjustment)
+  }
+
+  private controlledArticulation(voice: Voice, controls: TractControls) {
+    const artic = this.articulation(voice)
+    if (controls.tongue) {
+      const tbX = clamp(artic.tbX + 1.15 * controls.tongue, 1, 4.8)
+      artic.ttX = clamp(artic.ttX + 0.3 * (tbX - artic.tbX), 3.5, 8)
+      artic.tbX = tbX
+    }
+    if (controls.jaw) {
+      const jaw = clamp(artic.jaw + 0.7 * controls.jaw, 0.12, 2.6)
+      const opening = jaw - artic.jaw
+      artic.ttY = clamp(artic.ttY - 0.85 * opening, 5, 10.8)
+      artic.lipAp = clamp(artic.lipAp + 0.65 * opening, 0.06, 2.4)
+      artic.jaw = jaw
+    }
+    if (controls.lips) {
+      artic.lipProt = clamp(artic.lipProt + 0.48 * controls.lips, -0.2, 1.5)
+      artic.lipWidth = clamp(artic.lipWidth - 0.34 * controls.lips, 0, 1)
+      artic.lipAp = clamp(artic.lipAp - 0.1 * controls.lips, 0.06, 2.4)
+    }
+    return artic
+  }
+
+  controlledTract(voice: Voice, controls: TractControls) {
+    return this.withModel(voice, ({ model }) => this.call<Tract>('frame', { model, artic: this.controlledArticulation(voice, controls) }))
+  }
+
+  openSustainedVowel(voice: Voice, controls: TractControls, rate: number) {
+    const e = this.exports
+    const handle = e.engine_new(rate)
+    const setPitch = (pitch: number) => this.setSteadySource(handle, tractPitch(voice, pitch), voice.pressure)
+    // Apply the same tongue-tip target to the drawn frame and the sounding tract.
+    const setArticulation = (pose: TractControls) => this.setEngineArticulation(handle, this.controlledArticulation(voice, pose), false)
+    try {
+      e.engine_set_body(handle, voice.body, 0)
+      setArticulation(controls)
+      setPitch(controls.pitch)
+      e.engine_set_gate(handle, 1)
+    } catch (error) {
+      e.engine_free(handle)
+      throw error
+    }
+    return {
+      setArticulation, setPitch,
+      render: (frames: number) => {
+        const address = e.engine_render(handle, frames)
+        return new Float32Array(e.memory.buffer, address, frames).slice()
+      },
+      close: () => { e.engine_free(handle) },
+    }
+  }
+
+  private setEngineArticulation(handle: number, artic: Record<string, number>, tipFree = true) {
+    const e = this.exports
+    const values = new Float64Array(e.memory.buffer, e.engine_values(handle), 32)
+    values.fill(NaN)
+    this.catalog.articKeys.forEach((key, i) => { values[i] = artic[key] })
+    e.engine_set_artic(handle, Number(tipFree))
+  }
+
+  private setSteadySource(handle: number, f0: number, pressure: number) {
+    const e = this.exports
+    const source = new Float64Array(e.memory.buffer, e.engine_values(handle), 32)
+    source.fill(NaN)
+    source[0] = f0
+    source[2] = pressure
+    source[7] = 0
+    source[9] = 0
+    e.engine_set_source(handle)
   }
 
   fitVowelArticulation(voice: CalibrationVoice, target: number[]): VowelArticulation | undefined {
@@ -258,19 +331,8 @@ export class Chimera {
     const telemetry: Telemetry[] = []
     try {
       e.engine_set_body(handle, voice.body, 0)
-      const pointer = e.engine_values(handle)
-      const values = new Float64Array(e.memory.buffer, pointer, 32)
-      values.fill(NaN)
-      const artic = this.articulation(voice, adjustment)
-      this.catalog.articKeys.forEach((key, i) => { values[i] = artic[key] })
-      e.engine_set_artic(handle, 1)
-      const source = new Float64Array(e.memory.buffer, e.engine_values(handle), 32)
-      source.fill(NaN)
-      source[0] = voice.f0
-      source[2] = voice.pressure
-      source[7] = 0
-      source[9] = 0
-      e.engine_set_source(handle)
+      this.setEngineArticulation(handle, this.articulation(voice, adjustment))
+      this.setSteadySource(handle, voice.f0, voice.pressure)
       let duration = clamp(seconds, 0.5, 6)
       if (speech) {
         this.schedule(handle, speech.plan.gestures)
