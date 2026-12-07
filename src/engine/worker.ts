@@ -95,7 +95,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
                 })
                 if (native) {
                   progress(1)
-                  return { ...native, method: 'neural', pronunciation: 'korean-supertonic', speaker } satisfies GeneratedVoice
+                  return { ...native, method: 'neural', speaker } satisfies GeneratedVoice
                 }
               } catch (error) { console.warn('Reference-guided Korean style unavailable', error) }
               let fallbackStart = nativeProgress

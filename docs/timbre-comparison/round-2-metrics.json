@@ -1,0 +1,1755 @@
+{
+  "baseline_revision": "3963567",
+  "evaluation_model_sha256": "5ef208a9da1453335308a6b6f4e6dfbd7e183a38b604de0a57664f45d257fe94",
+  "previous": {
+    "summary": {
+      "h1": {
+        "before": {
+          "wespeaker": 0.798886,
+          "zipformer_cer": 0.271044,
+          "whisper_cer": 0.275252
+        },
+        "after": {
+          "wespeaker": 0.889258,
+          "zipformer_cer": 0.150673,
+          "whisper_cer": 0.228956
+        }
+      },
+      "h2": {
+        "before": {
+          "wespeaker": 0.909408,
+          "zipformer_cer": 0.054994,
+          "whisper_cer": 0.176206
+        },
+        "after": {
+          "wespeaker": 0.909408,
+          "zipformer_cer": 0.054994,
+          "whisper_cer": 0.176206
+        }
+      },
+      "h3": {
+        "before": {
+          "wespeaker": 0.908959,
+          "zipformer_cer": 0.095399,
+          "whisper_cer": 0.166667
+        },
+        "after": {
+          "wespeaker": 0.908959,
+          "zipformer_cer": 0.095399,
+          "whisper_cer": 0.166667
+        }
+      },
+      "h4": {
+        "before": {
+          "wespeaker": 0.929238,
+          "zipformer_cer": 0.024691,
+          "whisper_cer": 0.203704
+        },
+        "after": {
+          "wespeaker": 0.929238,
+          "zipformer_cer": 0.024691,
+          "whisper_cer": 0.203704
+        }
+      },
+      "h5": {
+        "before": {
+          "wespeaker": 0.788226,
+          "zipformer_cer": 0.06734,
+          "whisper_cer": 0.228395
+        },
+        "after": {
+          "wespeaker": 0.929637,
+          "zipformer_cer": 0.088103,
+          "whisper_cer": 0.222783
+        }
+      },
+      "all": {
+        "before": {
+          "wespeaker": 0.866944,
+          "zipformer_cer": 0.102694,
+          "whisper_cer": 0.210045
+        },
+        "after": {
+          "wespeaker": 0.9133,
+          "zipformer_cer": 0.082772,
+          "whisper_cer": 0.199663
+        }
+      }
+    },
+    "utterances": {
+      "h1-preview": {
+        "text": "안녕하세요. 제 목소리입니다.",
+        "voice": "h1",
+        "before": {
+          "wespeaker": 0.765575,
+          "campplus": 0.302219,
+          "zipformer_cer": 0.5,
+          "whisper_cer": 0.083333,
+          "zipformer": "아니아 제역 제 목소리 립니다.",
+          "whisper": "안녕하세요. 제 목소리를입니다.",
+          "seconds": 4.104853
+        },
+        "after": {
+          "wespeaker": 0.887511,
+          "campplus": 0.787891,
+          "zipformer_cer": 0.25,
+          "whisper_cer": 0.166667,
+          "zipformer": "안녕하세요. 제 목소리 믿답.",
+          "whisper": "안녕하세요. 제 목소리미다.",
+          "seconds": 3.367528
+        }
+      },
+      "h1-read": {
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "voice": "h1",
+        "before": {
+          "wespeaker": 0.750711,
+          "campplus": 0.334459,
+          "zipformer_cer": 0.222222,
+          "whisper_cer": 0.333333,
+          "zipformer": "밤늦게 옆집에 택배가 왔어. 산자를 여러 아래든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 탑백을 하셨어요. 산자를 열어았는 책을 읽어볼까요?",
+          "seconds": 6.728707
+        },
+        "after": {
+          "wespeaker": 0.899889,
+          "campplus": 0.881157,
+          "zipformer_cer": 0.111111,
+          "whisper_cer": 0.111111,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요. 상자를 여러 안에 된 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 열어왔는 책을 읽어볼까요?",
+          "seconds": 6.020771
+        }
+      },
+      "h1-request": {
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "voice": "h1",
+        "before": {
+          "wespeaker": 0.880373,
+          "campplus": 0.852007,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.409091,
+          "zipformer": "저지 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승 밖에 넓고 식탁 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 4.785669
+        },
+        "after": {
+          "wespeaker": 0.880373,
+          "campplus": 0.852007,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.409091,
+          "zipformer": "저지 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승 밖에 넓고 식탁 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 4.785669
+        }
+      },
+      "h2-preview": {
+        "text": "안녕하세요. 제 목소리입니다.",
+        "voice": "h2",
+        "before": {
+          "wespeaker": 0.861505,
+          "campplus": 0.811917,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.280726
+        },
+        "after": {
+          "wespeaker": 0.861505,
+          "campplus": 0.811917,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.280726
+        }
+      },
+      "h2-read": {
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "voice": "h2",
+        "before": {
+          "wespeaker": 0.927611,
+          "campplus": 0.909983,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.074074,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 열어아내든 책을 읽어볼까요?",
+          "seconds": 5.689388
+        },
+        "after": {
+          "wespeaker": 0.927611,
+          "campplus": 0.909983,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.074074,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 열어아내든 책을 읽어볼까요?",
+          "seconds": 5.689388
+        }
+      },
+      "h2-request": {
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "voice": "h2",
+        "before": {
+          "wespeaker": 0.939108,
+          "campplus": 0.922045,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.454545,
+          "zipformer": "저 준 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저즌os은 밖에 넓고 식탁이의 따뜻한 구글로아주세요.",
+          "seconds": 4.696054
+        },
+        "after": {
+          "wespeaker": 0.939108,
+          "campplus": 0.922045,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.454545,
+          "zipformer": "저 준 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저즌os은 밖에 넓고 식탁이의 따뜻한 구글로아주세요.",
+          "seconds": 4.696054
+        }
+      },
+      "h3-preview": {
+        "text": "안녕하세요. 제 목소리입니다.",
+        "voice": "h3",
+        "before": {
+          "wespeaker": 0.843677,
+          "campplus": 0.831174,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.462268
+        },
+        "after": {
+          "wespeaker": 0.843677,
+          "campplus": 0.831174,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.462268
+        }
+      },
+      "h3-read": {
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "voice": "h3",
+        "before": {
+          "wespeaker": 0.935577,
+          "campplus": 0.915771,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.0,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요. 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에든 책을 읽어볼까요?",
+          "seconds": 6.33161
+        },
+        "after": {
+          "wespeaker": 0.935577,
+          "campplus": 0.915771,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.0,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요. 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에든 책을 읽어볼까요?",
+          "seconds": 6.33161
+        }
+      },
+      "h3-request": {
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "voice": "h3",
+        "before": {
+          "wespeaker": 0.947624,
+          "campplus": 0.906714,
+          "zipformer_cer": 0.045455,
+          "whisper_cer": 0.5,
+          "zipformer": "젓은 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승, 박개 넓고 식탁 위에 따뜻한 구글 넣어주세요.",
+          "seconds": 5.315193
+        },
+        "after": {
+          "wespeaker": 0.947624,
+          "campplus": 0.906714,
+          "zipformer_cer": 0.045455,
+          "whisper_cer": 0.5,
+          "zipformer": "젓은 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승, 박개 넓고 식탁 위에 따뜻한 구글 넣어주세요.",
+          "seconds": 5.315193
+        }
+      },
+      "h4-preview": {
+        "text": "안녕하세요. 제 목소리입니다.",
+        "voice": "h4",
+        "before": {
+          "wespeaker": 0.926693,
+          "campplus": 0.880164,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.362222
+        },
+        "after": {
+          "wespeaker": 0.926693,
+          "campplus": 0.880164,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.362222
+        }
+      },
+      "h4-read": {
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "voice": "h4",
+        "before": {
+          "wespeaker": 0.913971,
+          "campplus": 0.901305,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.111111,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 여러 안에 등책을 읽어볼까요?",
+          "seconds": 6.03805
+        },
+        "after": {
+          "wespeaker": 0.913971,
+          "campplus": 0.901305,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.111111,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 여러 안에 등책을 읽어볼까요?",
+          "seconds": 6.03805
+        }
+      },
+      "h4-request": {
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "voice": "h4",
+        "before": {
+          "wespeaker": 0.947051,
+          "campplus": 0.939196,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.5,
+          "zipformer": "젖은 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승, 박개 넓고 식탁 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 5.069751
+        },
+        "after": {
+          "wespeaker": 0.947051,
+          "campplus": 0.939196,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.5,
+          "zipformer": "젖은 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승, 박개 넓고 식탁 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 5.069751
+        }
+      },
+      "h5-preview": {
+        "text": "안녕하세요. 제 목소리입니다.",
+        "voice": "h5",
+        "before": {
+          "wespeaker": 0.789683,
+          "campplus": 0.451873,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요? 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.383673
+        },
+        "after": {
+          "wespeaker": 0.789683,
+          "campplus": 0.451873,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요? 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.383673
+        }
+      },
+      "h5-read": {
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "voice": "h5",
+        "before": {
+          "wespeaker": 0.787523,
+          "campplus": 0.628977,
+          "zipformer_cer": 0.111111,
+          "whisper_cer": 0.185185,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요. 프자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상절을 열어야 하는 책을 읽어볼까요?",
+          "seconds": 6.117551
+        },
+        "after": {
+          "wespeaker": 0.999886,
+          "campplus": 0.999936,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.259259,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요. 선자를 열어 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 역치배에 택배가 왔어요. 산자를 여러 안에든 책 읽어볼까요?",
+          "seconds": 6.728707
+        }
+      },
+      "h5-request": {
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "voice": "h5",
+        "before": {
+          "wespeaker": 0.787471,
+          "campplus": 0.543198,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.5,
+          "zipformer": "첫 준 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호스는 밖에 넓고 식당 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 5.131565
+        },
+        "after": {
+          "wespeaker": 0.999342,
+          "campplus": 0.999744,
+          "zipformer_cer": 0.227273,
+          "whisper_cer": 0.409091,
+          "zipformer": "저 준 모습 밖에 널고 식탁에 따뜻한 국을 놓아주세요",
+          "whisper": "저 준우스는 밖에 넓고 식탁에 따뜻한 국을 넣어 주세요",
+          "seconds": 4.629841
+        }
+      }
+    }
+  },
+  "intermediate_first": {
+    "summary": {
+      "n1": {
+        "before": {
+          "wespeaker": 0.904034,
+          "zipformer_cer": 0.012346,
+          "whisper_cer": 0.067901
+        },
+        "after": {
+          "wespeaker": 0.904034,
+          "zipformer_cer": 0.012346,
+          "whisper_cer": 0.067901
+        }
+      },
+      "n2": {
+        "before": {
+          "wespeaker": 0.655114,
+          "zipformer_cer": 0.20679,
+          "whisper_cer": 0.382716
+        },
+        "after": {
+          "wespeaker": 0.891942,
+          "zipformer_cer": 0.080247,
+          "whisper_cer": 0.040123
+        }
+      },
+      "n3": {
+        "before": {
+          "wespeaker": 0.915332,
+          "zipformer_cer": 0.012346,
+          "whisper_cer": 0.091049
+        },
+        "after": {
+          "wespeaker": 0.915332,
+          "zipformer_cer": 0.012346,
+          "whisper_cer": 0.091049
+        }
+      },
+      "n4": {
+        "before": {
+          "wespeaker": 0.925512,
+          "zipformer_cer": 0.066358,
+          "whisper_cer": 0.126543
+        },
+        "after": {
+          "wespeaker": 0.925512,
+          "zipformer_cer": 0.066358,
+          "whisper_cer": 0.126543
+        }
+      },
+      "n5": {
+        "before": {
+          "wespeaker": 0.83544,
+          "zipformer_cer": 0.219136,
+          "whisper_cer": 0.283951
+        },
+        "after": {
+          "wespeaker": 0.816131,
+          "zipformer_cer": 0.165123,
+          "whisper_cer": 0.229938
+        }
+      },
+      "all": {
+        "before": {
+          "wespeaker": 0.847086,
+          "zipformer_cer": 0.103395,
+          "whisper_cer": 0.190432
+        },
+        "after": {
+          "wespeaker": 0.89059,
+          "zipformer_cer": 0.067284,
+          "whisper_cer": 0.111111
+        }
+      }
+    },
+    "utterances": {
+      "n1-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n1",
+        "before": {
+          "wespeaker": 0.926017,
+          "campplus": 0.930013,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.942358
+        },
+        "after": {
+          "wespeaker": 0.926017,
+          "campplus": 0.930013,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.942358
+        }
+      },
+      "n1-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n1",
+        "before": {
+          "wespeaker": 0.882306,
+          "campplus": 0.879033,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.037037,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건너 마을의 작은 축제가 열렸어요 같이 다리를 건너 구경할까요?",
+          "seconds": 6.133197
+        },
+        "after": {
+          "wespeaker": 0.882306,
+          "campplus": 0.879033,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.037037,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건너 마을의 작은 축제가 열렸어요 같이 다리를 건너 구경할까요?",
+          "seconds": 6.133197
+        }
+      },
+      "n1-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n1",
+        "before": {
+          "wespeaker": 0.90378,
+          "campplus": 0.892087,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.166667,
+          "zipformer": "접은 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책 사이에 끼우고 남은 부순 깨끗이 씻어주세요",
+          "seconds": 5.880862
+        },
+        "after": {
+          "wespeaker": 0.90378,
+          "campplus": 0.892087,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.166667,
+          "zipformer": "접은 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책 사이에 끼우고 남은 부순 깨끗이 씻어주세요",
+          "seconds": 5.880862
+        }
+      },
+      "n2-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n2",
+        "before": {
+          "wespeaker": 0.531173,
+          "campplus": 0.275105,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.5,
+          "zipformer": "처음 인사드립니다, 오늘도 반갑습니다.",
+          "whisper": "처음 인사 드립니다.",
+          "seconds": 4.813061
+        },
+        "after": {
+          "wespeaker": 0.865592,
+          "campplus": 0.878868,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.881678
+        }
+      },
+      "n2-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n2",
+        "before": {
+          "wespeaker": 0.735554,
+          "campplus": 0.578996,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.148148,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요 같이 다리를 건너 구경할까요?",
+          "whisper": "강건너 마리의 작은 축제가 일었어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.980499
+        },
+        "after": {
+          "wespeaker": 0.889098,
+          "campplus": 0.902526,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.037037,
+          "zipformer": "간 건 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건너 마을의 작은 축제가 열렸어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.96907
+        }
+      },
+      "n2-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n2",
+        "before": {
+          "wespeaker": 0.698615,
+          "campplus": 0.468495,
+          "zipformer_cer": 0.583333,
+          "whisper_cer": 0.5,
+          "zipformer": "저번 조미료 책사이 얘기고 나무슨 댁 끝이 씻어주세요.",
+          "whisper": "자분 종류를 책사이에게리고 남은 보습 댓글 신선 주세요",
+          "seconds": 5.07102
+        },
+        "after": {
+          "wespeaker": 0.921136,
+          "campplus": 0.882889,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.083333,
+          "zipformer": "저번 종이를 책 사이에 끼우고 남은 무슨 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "seconds": 5.729025
+        }
+      },
+      "n3-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n3",
+        "before": {
+          "wespeaker": 0.924848,
+          "campplus": 0.894591,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "seconds": 3.960136
+        },
+        "after": {
+          "wespeaker": 0.924848,
+          "campplus": 0.894591,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "seconds": 3.960136
+        }
+      },
+      "n3-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n3",
+        "before": {
+          "wespeaker": 0.894793,
+          "campplus": 0.914879,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.148148,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건놈아를 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "seconds": 6.181995
+        },
+        "after": {
+          "wespeaker": 0.894793,
+          "campplus": 0.914879,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.148148,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건놈아를 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "seconds": 6.181995
+        }
+      },
+      "n3-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n3",
+        "before": {
+          "wespeaker": 0.926354,
+          "campplus": 0.877748,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.125,
+          "zipformer": "접은 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책사이에게우고 남은 붓은 깨끗이 씻어주세요",
+          "seconds": 5.929388
+        },
+        "after": {
+          "wespeaker": 0.926354,
+          "campplus": 0.877748,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.125,
+          "zipformer": "접은 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책사이에게우고 남은 붓은 깨끗이 씻어주세요",
+          "seconds": 5.929388
+        }
+      },
+      "n4-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n4",
+        "before": {
+          "wespeaker": 0.906853,
+          "campplus": 0.905191,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "seconds": 3.730658
+        },
+        "after": {
+          "wespeaker": 0.906853,
+          "campplus": 0.905191,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "seconds": 3.730658
+        }
+      },
+      "n4-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n4",
+        "before": {
+          "wespeaker": 0.928936,
+          "campplus": 0.91811,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.296296,
+          "zipformer": "간 건 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "간건 너무 오래 작은 죽지가 일었어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.506395
+        },
+        "after": {
+          "wespeaker": 0.928936,
+          "campplus": 0.91811,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.296296,
+          "zipformer": "간 건 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "간건 너무 오래 작은 죽지가 일었어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.506395
+        }
+      },
+      "n4-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n4",
+        "before": {
+          "wespeaker": 0.940746,
+          "campplus": 0.925584,
+          "zipformer_cer": 0.125,
+          "whisper_cer": 0.083333,
+          "zipformer": "접은 종이를 책사에 끼우고 남은 무슨 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책사이에 끼우고 남은 붓은 깨끗이 씻어주세요",
+          "seconds": 5.121678
+        },
+        "after": {
+          "wespeaker": 0.940746,
+          "campplus": 0.925584,
+          "zipformer_cer": 0.125,
+          "whisper_cer": 0.083333,
+          "zipformer": "접은 종이를 책사에 끼우고 남은 무슨 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책사이에 끼우고 남은 붓은 깨끗이 씻어주세요",
+          "seconds": 5.121678
+        }
+      },
+      "n5-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n5",
+        "before": {
+          "wespeaker": 0.776537,
+          "campplus": 0.359861,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.883447
+        },
+        "after": {
+          "wespeaker": 0.776537,
+          "campplus": 0.359861,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.883447
+        }
+      },
+      "n5-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n5",
+        "before": {
+          "wespeaker": 0.793405,
+          "campplus": 0.65497,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.185185,
+          "zipformer": "간 건 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건놈아를 작은 축지가 열렸어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.980499
+        },
+        "after": {
+          "wespeaker": 0.799569,
+          "campplus": 0.755245,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.148148,
+          "zipformer": "단 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "단건 너마를 작은 축지가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "seconds": 6.078549
+        }
+      },
+      "n5-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n5",
+        "before": {
+          "wespeaker": 0.936377,
+          "campplus": 0.720501,
+          "zipformer_cer": 0.583333,
+          "whisper_cer": 0.666667,
+          "zipformer": "저번 종이를 책상 위에고 남은 보순대 시설이세요.",
+          "whisper": "잡은 정리를 특사의 얘기이고 나문부승댕크시스어 주세요",
+          "seconds": 5.07102
+        },
+        "after": {
+          "wespeaker": 0.872288,
+          "campplus": 0.802287,
+          "zipformer_cer": 0.458333,
+          "whisper_cer": 0.541667,
+          "zipformer": "저번 종이를 책 사이에 끼구 나문 꽤 씻어주세요.",
+          "whisper": "자분 종일을 책사이에게 읽고 나문부슨 깬 끝을 씻어주세요",
+          "seconds": 5.07102
+        }
+      }
+    },
+    "corpus": {
+      "calibration": [
+        "창고를 열어 선반 위의 상자를 내려놓았습니다.",
+        "우산을 접고 현관 앞에 잠시 서 있었어요.",
+        "우리 동네에는 작은 꽃집이 두 군데 있습니다.",
+        "물에 씻은 사과를 반으로 나누어 먹었어요.",
+        "새로 배운 방법을 공책에 정리해 두었습니다."
+      ],
+      "evaluation": {
+        "intro": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "read": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "request": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요."
+      },
+      "voices": {
+        "n1": {
+          "0": 0.73,
+          "2": 0.18,
+          "5": 0.09
+        },
+        "n2": {
+          "1": 0.57,
+          "9": 0.43
+        },
+        "n3": {
+          "2": 0.44,
+          "4": 0.32,
+          "0": 0.24
+        },
+        "n4": {
+          "6": 0.28,
+          "7": 0.49,
+          "9": 0.23
+        },
+        "n5": {
+          "family": "Mimic 3 KSS",
+          "pitch_ratio": 0.9,
+          "formant_ratio": 0.95
+        }
+      }
+    }
+  },
+  "confirmation": {
+    "summary": {
+      "p1": {
+        "before": {
+          "wespeaker": 0.917882,
+          "zipformer_cer": 0.095146,
+          "whisper_cer": 0.102204
+        },
+        "after": {
+          "wespeaker": 0.917882,
+          "zipformer_cer": 0.095146,
+          "whisper_cer": 0.102204
+        }
+      },
+      "p2": {
+        "before": {
+          "wespeaker": 0.844781,
+          "zipformer_cer": 0.075538,
+          "whisper_cer": 0.18691
+        },
+        "after": {
+          "wespeaker": 0.844781,
+          "zipformer_cer": 0.075538,
+          "whisper_cer": 0.18691
+        }
+      },
+      "p3": {
+        "before": {
+          "wespeaker": 0.911428,
+          "zipformer_cer": 0.114753,
+          "whisper_cer": 0.069263
+        },
+        "after": {
+          "wespeaker": 0.911428,
+          "zipformer_cer": 0.114753,
+          "whisper_cer": 0.069263
+        }
+      },
+      "p4": {
+        "before": {
+          "wespeaker": 0.851705,
+          "zipformer_cer": 0.070805,
+          "whisper_cer": 0.075538
+        },
+        "after": {
+          "wespeaker": 0.851705,
+          "zipformer_cer": 0.070805,
+          "whisper_cer": 0.075538
+        }
+      },
+      "p5": {
+        "before": {
+          "wespeaker": 0.788232,
+          "zipformer_cer": 0.249304,
+          "whisper_cer": 0.192319
+        },
+        "after": {
+          "wespeaker": 0.883832,
+          "zipformer_cer": 0.214821,
+          "whisper_cer": 0.19002
+        }
+      },
+      "all": {
+        "before": {
+          "wespeaker": 0.862805,
+          "zipformer_cer": 0.121109,
+          "whisper_cer": 0.125247
+        },
+        "after": {
+          "wespeaker": 0.881925,
+          "zipformer_cer": 0.114212,
+          "whisper_cer": 0.124787
+        }
+      }
+    },
+    "utterances": {
+      "p1-intro": {
+        "text": "안녕하십니까. 만나 뵙게 되어 반갑습니다.",
+        "voice": "p1",
+        "before": {
+          "wespeaker": 0.896539,
+          "campplus": 0.877425,
+          "zipformer_cer": 0.176471,
+          "whisper_cer": 0.117647,
+          "zipformer": "안녕하십니까? 맞나 뵙게 돼요. 반갑습니다.",
+          "whisper": "안녕하십니까? 만나볶게 되요 반갑습니다.",
+          "seconds": 4.069297
+        },
+        "after": {
+          "wespeaker": 0.896539,
+          "campplus": 0.877425,
+          "zipformer_cer": 0.176471,
+          "whisper_cer": 0.117647,
+          "zipformer": "안녕하십니까? 맞나 뵙게 돼요. 반갑습니다.",
+          "whisper": "안녕하십니까? 만나볶게 되요 반갑습니다.",
+          "seconds": 4.069297
+        }
+      },
+      "p1-read": {
+        "text": "비바람이 세져서 창고 문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+        "voice": "p1",
+        "before": {
+          "wespeaker": 0.936882,
+          "campplus": 0.941366,
+          "zipformer_cer": 0.068966,
+          "whisper_cer": 0.068966,
+          "zipformer": "비발함이 세져서 창고 문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+          "whisper": "비바람이 세져서 창고문을 다닫어요. 정문으로 돌아가서 다시 만날까요?",
+          "seconds": 6.155465
+        },
+        "after": {
+          "wespeaker": 0.936882,
+          "campplus": 0.941366,
+          "zipformer_cer": 0.068966,
+          "whisper_cer": 0.068966,
+          "zipformer": "비발함이 세져서 창고 문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+          "whisper": "비바람이 세져서 창고문을 다닫어요. 정문으로 돌아가서 다시 만날까요?",
+          "seconds": 6.155465
+        }
+      },
+      "p1-request": {
+        "text": "책상 위에 남은 접시를 닦고, 바닥에 떨어진 종이는 주워 주세요.",
+        "voice": "p1",
+        "before": {
+          "wespeaker": 0.920224,
+          "campplus": 0.918338,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.12,
+          "zipformer": "책상 위에 남은 접시를 닫고 바닥에 떨어진 종이는 주워 주세요.",
+          "whisper": "책상위에 남은 접시을 닫고 바닥에 떨어진 종이는 주어주세요.",
+          "seconds": 5.628844
+        },
+        "after": {
+          "wespeaker": 0.920224,
+          "campplus": 0.918338,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.12,
+          "zipformer": "책상 위에 남은 접시를 닫고 바닥에 떨어진 종이는 주워 주세요.",
+          "whisper": "책상위에 남은 접시을 닫고 바닥에 떨어진 종이는 주어주세요.",
+          "seconds": 5.628844
+        }
+      },
+      "p2-intro": {
+        "text": "안녕하십니까. 만나 뵙게 되어 반갑습니다.",
+        "voice": "p2",
+        "before": {
+          "wespeaker": 0.746575,
+          "campplus": 0.74914,
+          "zipformer_cer": 0.117647,
+          "whisper_cer": 0.411765,
+          "zipformer": "안녕하십니까 만나 뵙게 돼요 반갑습니다.",
+          "whisper": "안녕하십니까? 만나뵐 기대에 op 한갑습니다",
+          "seconds": 3.962132
+        },
+        "after": {
+          "wespeaker": 0.746575,
+          "campplus": 0.74914,
+          "zipformer_cer": 0.117647,
+          "whisper_cer": 0.411765,
+          "zipformer": "안녕하십니까 만나 뵙게 돼요 반갑습니다.",
+          "whisper": "안녕하십니까? 만나뵐 기대에 op 한갑습니다",
+          "seconds": 3.962132
+        }
+      },
+      "p2-read": {
+        "text": "비바람이 세져서 창고 문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+        "voice": "p2",
+        "before": {
+          "wespeaker": 0.909749,
+          "campplus": 0.908433,
+          "zipformer_cer": 0.068966,
+          "whisper_cer": 0.068966,
+          "zipformer": "비발함이 세져서 창고문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+          "whisper": "비바람이 세져서 창고문을 다닫어요. 정문으로 돌아가서 다시 만날까요?",
+          "seconds": 5.81161
+        },
+        "after": {
+          "wespeaker": 0.909749,
+          "campplus": 0.908433,
+          "zipformer_cer": 0.068966,
+          "whisper_cer": 0.068966,
+          "zipformer": "비발함이 세져서 창고문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+          "whisper": "비바람이 세져서 창고문을 다닫어요. 정문으로 돌아가서 다시 만날까요?",
+          "seconds": 5.81161
+        }
+      },
+      "p2-request": {
+        "text": "책상 위에 남은 접시를 닦고, 바닥에 떨어진 종이는 주워 주세요.",
+        "voice": "p2",
+        "before": {
+          "wespeaker": 0.878018,
+          "campplus": 0.88726,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.08,
+          "zipformer": "책상 위에 남은 접시를 닫고, 바닥에 떨어진 종이는 주워주세요.",
+          "whisper": "책상위에 남은 접시를 닫고 바닥에 떨어진 종이는 주어주세요.",
+          "seconds": 5.202857
+        },
+        "after": {
+          "wespeaker": 0.878018,
+          "campplus": 0.88726,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.08,
+          "zipformer": "책상 위에 남은 접시를 닫고, 바닥에 떨어진 종이는 주워주세요.",
+          "whisper": "책상위에 남은 접시를 닫고 바닥에 떨어진 종이는 주어주세요.",
+          "seconds": 5.202857
+        }
+      },
+      "p3-intro": {
+        "text": "안녕하십니까. 만나 뵙게 되어 반갑습니다.",
+        "voice": "p3",
+        "before": {
+          "wespeaker": 0.863044,
+          "campplus": 0.850802,
+          "zipformer_cer": 0.235294,
+          "whisper_cer": 0.058824,
+          "zipformer": "안녕하십니까 만납게 돼요 반갑습니다.",
+          "whisper": "안녕하십니까? 만나뵙게 되요 반갑습니다.",
+          "seconds": 4.310794
+        },
+        "after": {
+          "wespeaker": 0.863044,
+          "campplus": 0.850802,
+          "zipformer_cer": 0.235294,
+          "whisper_cer": 0.058824,
+          "zipformer": "안녕하십니까 만납게 돼요 반갑습니다.",
+          "whisper": "안녕하십니까? 만나뵙게 되요 반갑습니다.",
+          "seconds": 4.310794
+        }
+      },
+      "p3-read": {
+        "text": "비바람이 세져서 창고 문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+        "voice": "p3",
+        "before": {
+          "wespeaker": 0.939832,
+          "campplus": 0.902318,
+          "zipformer_cer": 0.068966,
+          "whisper_cer": 0.068966,
+          "zipformer": "비발함이 세져서 창고문을 닫았어요. 정문으로 돌아가서 다시 만날까요",
+          "whisper": "비바람이 세져서 창고문을 다 됐어요. 정문으로 돌아가서 다시 만날까요?",
+          "seconds": 6.617642
+        },
+        "after": {
+          "wespeaker": 0.939832,
+          "campplus": 0.902318,
+          "zipformer_cer": 0.068966,
+          "whisper_cer": 0.068966,
+          "zipformer": "비발함이 세져서 창고문을 닫았어요. 정문으로 돌아가서 다시 만날까요",
+          "whisper": "비바람이 세져서 창고문을 다 됐어요. 정문으로 돌아가서 다시 만날까요?",
+          "seconds": 6.617642
+        }
+      },
+      "p3-request": {
+        "text": "책상 위에 남은 접시를 닦고, 바닥에 떨어진 종이는 주워 주세요.",
+        "voice": "p3",
+        "before": {
+          "wespeaker": 0.931407,
+          "campplus": 0.930029,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.08,
+          "zipformer": "책상 위에 남은 접시를 닫고 바닥에 떨어진 종이는 주워주세요.",
+          "whisper": "책상위에 남은 접시를 닫고 바닥에 떨어진 종이는 주어주세요",
+          "seconds": 6.052426
+        },
+        "after": {
+          "wespeaker": 0.931407,
+          "campplus": 0.930029,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.08,
+          "zipformer": "책상 위에 남은 접시를 닫고 바닥에 떨어진 종이는 주워주세요.",
+          "whisper": "책상위에 남은 접시를 닫고 바닥에 떨어진 종이는 주어주세요",
+          "seconds": 6.052426
+        }
+      },
+      "p4-intro": {
+        "text": "안녕하십니까. 만나 뵙게 되어 반갑습니다.",
+        "voice": "p4",
+        "before": {
+          "wespeaker": 0.749362,
+          "campplus": 0.901427,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.117647,
+          "zipformer": "안녕하십니까? 만나 뵙게 되어 반갑습니다.",
+          "whisper": "안녕하십니까? 만나백게 되요 반갑습니다.",
+          "seconds": 4.171293
+        },
+        "after": {
+          "wespeaker": 0.749362,
+          "campplus": 0.901427,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.117647,
+          "zipformer": "안녕하십니까? 만나 뵙게 되어 반갑습니다.",
+          "whisper": "안녕하십니까? 만나백게 되요 반갑습니다.",
+          "seconds": 4.171293
+        }
+      },
+      "p4-read": {
+        "text": "비바람이 세져서 창고 문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+        "voice": "p4",
+        "before": {
+          "wespeaker": 0.899529,
+          "campplus": 0.893515,
+          "zipformer_cer": 0.172414,
+          "whisper_cer": 0.068966,
+          "zipformer": "비발함이 쎄져서 장구문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+          "whisper": "비바람이 세져서 창고문을 다닫어요. 정문으로 돌아가서 다시 만날까요?",
+          "seconds": 6.383719
+        },
+        "after": {
+          "wespeaker": 0.899529,
+          "campplus": 0.893515,
+          "zipformer_cer": 0.172414,
+          "whisper_cer": 0.068966,
+          "zipformer": "비발함이 쎄져서 장구문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+          "whisper": "비바람이 세져서 창고문을 다닫어요. 정문으로 돌아가서 다시 만날까요?",
+          "seconds": 6.383719
+        }
+      },
+      "p4-request": {
+        "text": "책상 위에 남은 접시를 닦고, 바닥에 떨어진 종이는 주워 주세요.",
+        "voice": "p4",
+        "before": {
+          "wespeaker": 0.906223,
+          "campplus": 0.909977,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.04,
+          "zipformer": "책상 위에 남은 접시를 닫고 바닥에 떨어진 종이는 주워주세요.",
+          "whisper": "책상위에 남은 접시를 닦고 바닥에 떨어진 종이는 주어주세요",
+          "seconds": 5.839546
+        },
+        "after": {
+          "wespeaker": 0.906223,
+          "campplus": 0.909977,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.04,
+          "zipformer": "책상 위에 남은 접시를 닫고 바닥에 떨어진 종이는 주워주세요.",
+          "whisper": "책상위에 남은 접시를 닦고 바닥에 떨어진 종이는 주어주세요",
+          "seconds": 5.839546
+        }
+      },
+      "p5-intro": {
+        "text": "안녕하십니까. 만나 뵙게 되어 반갑습니다.",
+        "voice": "p5",
+        "before": {
+          "wespeaker": 0.708668,
+          "campplus": 0.363678,
+          "zipformer_cer": 0.294118,
+          "whisper_cer": 0.117647,
+          "zipformer": "안녕하십니까 만납게 돼요 방갑습니다.",
+          "whisper": "안녕하십니까? 만나빛게 되요 반갑습니다",
+          "seconds": 4.112698
+        },
+        "after": {
+          "wespeaker": 0.708668,
+          "campplus": 0.363678,
+          "zipformer_cer": 0.294118,
+          "whisper_cer": 0.117647,
+          "zipformer": "안녕하십니까 만납게 돼요 방갑습니다.",
+          "whisper": "안녕하십니까? 만나빛게 되요 반갑습니다",
+          "seconds": 4.112698
+        }
+      },
+      "p5-read": {
+        "text": "비바람이 세져서 창고 문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+        "voice": "p5",
+        "before": {
+          "wespeaker": 0.885345,
+          "campplus": 0.76719,
+          "zipformer_cer": 0.413793,
+          "whisper_cer": 0.37931,
+          "zipformer": "기발하니 셔져서 자꾸 문을 닫았어요. 정문으로 돌에 대해서 다시 만나요.",
+          "whisper": "기 바람이 세져서 차고 문을 다 됐어요. 정무들을 도래 가서 다시 만나요.",
+          "seconds": 7.135057
+        },
+        "after": {
+          "wespeaker": 0.971474,
+          "campplus": 0.955457,
+          "zipformer_cer": 0.310345,
+          "whisper_cer": 0.172414,
+          "zipformer": "비발하서 참구 문을 닫았어요. 정문으로 돌아가서 다시 만나요.",
+          "whisper": "비바람이 세져서 참고 문을 다 됐어요. 정문으로 돌아가서 다시 만나가요.",
+          "seconds": 7.135057
+        }
+      },
+      "p5-request": {
+        "text": "책상 위에 남은 접시를 닦고, 바닥에 떨어진 종이는 주워 주세요.",
+        "voice": "p5",
+        "before": {
+          "wespeaker": 0.770684,
+          "campplus": 0.541733,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.08,
+          "zipformer": "책상 위에 남은 접시를 닫고, 바닥에 떨어진 종이는 주워주세요.",
+          "whisper": "책상위에 남은 접시를 닫고 바닥에 떨어진 종이는 주어주세요.",
+          "seconds": 5.742086
+        },
+        "after": {
+          "wespeaker": 0.971355,
+          "campplus": 0.94982,
+          "zipformer_cer": 0.04,
+          "whisper_cer": 0.28,
+          "zipformer": "책상 위에 남은 접시를 닫고 바닥에 떨어진 종이는 주워주세요.",
+          "whisper": "책상이에 남은 접시를 다 했고, 바닥에 따라 준 종이는 주어주세요.",
+          "seconds": 5.3961
+        }
+      }
+    },
+    "corpus": {
+      "calibration": [
+        "학교 앞 정류장에서 버스를 기다렸습니다.",
+        "정원에 물을 뿌리고 걷는 길을 쓸었어요.",
+        "시계를 보니 돌아갈 시간이 되었습니다.",
+        "따뜻한 이불을 접어서 옷장에 넣어 두었어요.",
+        "소리를 조금 낮추고 다시 한 번 읽어 봅시다."
+      ],
+      "evaluation": {
+        "intro": "안녕하십니까. 만나 뵙게 되어 반갑습니다.",
+        "read": "비바람이 세져서 창고 문을 닫았어요. 정문으로 돌아가서 다시 만날까요?",
+        "request": "책상 위에 남은 접시를 닦고, 바닥에 떨어진 종이는 주워 주세요."
+      },
+      "voices": {
+        "p1": {
+          "0": 0.55,
+          "3": 0.28,
+          "2": 0.17
+        },
+        "p2": {
+          "1": 0.58,
+          "7": 0.42
+        },
+        "p3": {
+          "2": 0.59,
+          "5": 0.41
+        },
+        "p4": {
+          "6": 0.55,
+          "8": 0.22,
+          "9": 0.23
+        },
+        "p5": {
+          "family": "Mimic 3 KSS",
+          "pitch_ratio": 1.085,
+          "formant_ratio": 1.045
+        }
+      }
+    }
+  },
+  "intermediate_final": {
+    "utterances": {
+      "n1-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n1",
+        "before": {
+          "wespeaker": 0.926017,
+          "campplus": 0.930013,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.942358
+        },
+        "after": {
+          "wespeaker": 0.926017,
+          "campplus": 0.930013,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.942358
+        }
+      },
+      "n1-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n1",
+        "before": {
+          "wespeaker": 0.882306,
+          "campplus": 0.879033,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.037037,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건너 마을의 작은 축제가 열렸어요 같이 다리를 건너 구경할까요?",
+          "seconds": 6.133197
+        },
+        "after": {
+          "wespeaker": 0.882306,
+          "campplus": 0.879033,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.037037,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건너 마을의 작은 축제가 열렸어요 같이 다리를 건너 구경할까요?",
+          "seconds": 6.133197
+        }
+      },
+      "n1-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n1",
+        "before": {
+          "wespeaker": 0.90378,
+          "campplus": 0.892087,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.166667,
+          "zipformer": "접은 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책 사이에 끼우고 남은 부순 깨끗이 씻어주세요",
+          "seconds": 5.880862
+        },
+        "after": {
+          "wespeaker": 0.90378,
+          "campplus": 0.892087,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.166667,
+          "zipformer": "접은 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책 사이에 끼우고 남은 부순 깨끗이 씻어주세요",
+          "seconds": 5.880862
+        }
+      },
+      "n2-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n2",
+        "before": {
+          "wespeaker": 0.531173,
+          "campplus": 0.275105,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.5,
+          "zipformer": "처음 인사드립니다, 오늘도 반갑습니다.",
+          "whisper": "처음 인사 드립니다.",
+          "seconds": 4.813061
+        },
+        "after": {
+          "wespeaker": 0.865592,
+          "campplus": 0.878868,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.881678
+        }
+      },
+      "n2-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n2",
+        "before": {
+          "wespeaker": 0.735554,
+          "campplus": 0.578996,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.148148,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요 같이 다리를 건너 구경할까요?",
+          "whisper": "강건너 마리의 작은 축제가 일었어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.980499
+        },
+        "after": {
+          "wespeaker": 0.889098,
+          "campplus": 0.902526,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.037037,
+          "zipformer": "간 건 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건너 마을의 작은 축제가 열렸어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.96907
+        }
+      },
+      "n2-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n2",
+        "before": {
+          "wespeaker": 0.698615,
+          "campplus": 0.468495,
+          "zipformer_cer": 0.583333,
+          "whisper_cer": 0.5,
+          "zipformer": "저번 조미료 책사이 얘기고 나무슨 댁 끝이 씻어주세요.",
+          "whisper": "자분 종류를 책사이에게리고 남은 보습 댓글 신선 주세요",
+          "seconds": 5.07102
+        },
+        "after": {
+          "wespeaker": 0.921136,
+          "campplus": 0.882889,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.083333,
+          "zipformer": "저번 종이를 책 사이에 끼우고 남은 무슨 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "seconds": 5.729025
+        }
+      },
+      "n3-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n3",
+        "before": {
+          "wespeaker": 0.924848,
+          "campplus": 0.894591,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "seconds": 3.960136
+        },
+        "after": {
+          "wespeaker": 0.924848,
+          "campplus": 0.894591,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "seconds": 3.960136
+        }
+      },
+      "n3-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n3",
+        "before": {
+          "wespeaker": 0.894793,
+          "campplus": 0.914879,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.148148,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건놈아를 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "seconds": 6.181995
+        },
+        "after": {
+          "wespeaker": 0.894793,
+          "campplus": 0.914879,
+          "zipformer_cer": 0.037037,
+          "whisper_cer": 0.148148,
+          "zipformer": "간 건 너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건놈아를 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "seconds": 6.181995
+        }
+      },
+      "n3-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n3",
+        "before": {
+          "wespeaker": 0.926354,
+          "campplus": 0.877748,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.125,
+          "zipformer": "접은 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책사이에게우고 남은 붓은 깨끗이 씻어주세요",
+          "seconds": 5.929388
+        },
+        "after": {
+          "wespeaker": 0.926354,
+          "campplus": 0.877748,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.125,
+          "zipformer": "접은 종이를 책 사이에 끼우고 남은 붓은 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책사이에게우고 남은 붓은 깨끗이 씻어주세요",
+          "seconds": 5.929388
+        }
+      },
+      "n4-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n4",
+        "before": {
+          "wespeaker": 0.906853,
+          "campplus": 0.905191,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "seconds": 3.730658
+        },
+        "after": {
+          "wespeaker": 0.906853,
+          "campplus": 0.905191,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "seconds": 3.730658
+        }
+      },
+      "n4-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n4",
+        "before": {
+          "wespeaker": 0.928936,
+          "campplus": 0.91811,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.296296,
+          "zipformer": "간 건 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "간건 너무 오래 작은 죽지가 일었어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.506395
+        },
+        "after": {
+          "wespeaker": 0.928936,
+          "campplus": 0.91811,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.296296,
+          "zipformer": "간 건 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "간건 너무 오래 작은 죽지가 일었어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.506395
+        }
+      },
+      "n4-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n4",
+        "before": {
+          "wespeaker": 0.940746,
+          "campplus": 0.925584,
+          "zipformer_cer": 0.125,
+          "whisper_cer": 0.083333,
+          "zipformer": "접은 종이를 책사에 끼우고 남은 무슨 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책사이에 끼우고 남은 붓은 깨끗이 씻어주세요",
+          "seconds": 5.121678
+        },
+        "after": {
+          "wespeaker": 0.940746,
+          "campplus": 0.925584,
+          "zipformer_cer": 0.125,
+          "whisper_cer": 0.083333,
+          "zipformer": "접은 종이를 책사에 끼우고 남은 무슨 깨끗이 씻어주세요.",
+          "whisper": "저분 종이를 책사이에 끼우고 남은 붓은 깨끗이 씻어주세요",
+          "seconds": 5.121678
+        }
+      },
+      "n5-intro": {
+        "text": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "voice": "n5",
+        "before": {
+          "wespeaker": 0.776537,
+          "campplus": 0.359861,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.883447
+        },
+        "after": {
+          "wespeaker": 0.776537,
+          "campplus": 0.359861,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "처음 인사드립니다. 오늘도 반갑습니다.",
+          "whisper": "처음 인사드립니다 오늘도 반갑습니다",
+          "seconds": 3.883447
+        }
+      },
+      "n5-read": {
+        "text": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "voice": "n5",
+        "before": {
+          "wespeaker": 0.793405,
+          "campplus": 0.65497,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.185185,
+          "zipformer": "간 건 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "강건놈아를 작은 축지가 열렸어요 같이 다리를 건너 구경할까요?",
+          "seconds": 5.980499
+        },
+        "after": {
+          "wespeaker": 0.950939,
+          "campplus": 0.914535,
+          "zipformer_cer": 0.148148,
+          "whisper_cer": 0.148148,
+          "zipformer": "단 건 너 바위를 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "whisper": "단건 너마를 작은 축지가 열렸어요. 같이 다리를 건너 구경할까요?",
+          "seconds": 6.078549
+        }
+      },
+      "n5-request": {
+        "text": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요.",
+        "voice": "n5",
+        "before": {
+          "wespeaker": 0.936377,
+          "campplus": 0.720501,
+          "zipformer_cer": 0.583333,
+          "whisper_cer": 0.666667,
+          "zipformer": "저번 종이를 책상 위에고 남은 보순대 시설이세요.",
+          "whisper": "잡은 정리를 특사의 얘기이고 나문부승댕크시스어 주세요",
+          "seconds": 5.07102
+        },
+        "after": {
+          "wespeaker": 0.944586,
+          "campplus": 0.912296,
+          "zipformer_cer": 0.541667,
+          "whisper_cer": 0.541667,
+          "zipformer": "저번 종이를 책상이 애기고 나문 꽤 씻어주세요.",
+          "whisper": "자분 종일을 책사이에게 읽고 남은 보습게 끝을 신서 주세요",
+          "seconds": 5.07102
+        }
+      }
+    },
+    "summary": {
+      "n1": {
+        "before": {
+          "wespeaker": 0.904034,
+          "zipformer_cer": 0.012346,
+          "whisper_cer": 0.067901
+        },
+        "after": {
+          "wespeaker": 0.904034,
+          "zipformer_cer": 0.012346,
+          "whisper_cer": 0.067901
+        }
+      },
+      "n2": {
+        "before": {
+          "wespeaker": 0.655114,
+          "zipformer_cer": 0.20679,
+          "whisper_cer": 0.382716
+        },
+        "after": {
+          "wespeaker": 0.891942,
+          "zipformer_cer": 0.080247,
+          "whisper_cer": 0.040123
+        }
+      },
+      "n3": {
+        "before": {
+          "wespeaker": 0.915332,
+          "zipformer_cer": 0.012346,
+          "whisper_cer": 0.091049
+        },
+        "after": {
+          "wespeaker": 0.915332,
+          "zipformer_cer": 0.012346,
+          "whisper_cer": 0.091049
+        }
+      },
+      "n4": {
+        "before": {
+          "wespeaker": 0.925512,
+          "zipformer_cer": 0.066358,
+          "whisper_cer": 0.126543
+        },
+        "after": {
+          "wespeaker": 0.925512,
+          "zipformer_cer": 0.066358,
+          "whisper_cer": 0.126543
+        }
+      },
+      "n5": {
+        "before": {
+          "wespeaker": 0.83544,
+          "zipformer_cer": 0.219136,
+          "whisper_cer": 0.283951
+        },
+        "after": {
+          "wespeaker": 0.890687,
+          "zipformer_cer": 0.229938,
+          "whisper_cer": 0.229938
+        }
+      },
+      "all": {
+        "before": {
+          "wespeaker": 0.847086,
+          "zipformer_cer": 0.103395,
+          "whisper_cer": 0.190432
+        },
+        "after": {
+          "wespeaker": 0.905501,
+          "zipformer_cer": 0.080247,
+          "whisper_cer": 0.111111
+        }
+      }
+    },
+    "corpus": {
+      "calibration": [
+        "창고를 열어 선반 위의 상자를 내려놓았습니다.",
+        "우산을 접고 현관 앞에 잠시 서 있었어요.",
+        "우리 동네에는 작은 꽃집이 두 군데 있습니다.",
+        "물에 씻은 사과를 반으로 나누어 먹었어요.",
+        "새로 배운 방법을 공책에 정리해 두었습니다."
+      ],
+      "evaluation": {
+        "intro": "처음 인사드립니다. 오늘도 반갑습니다.",
+        "read": "강 건너 마을에 작은 축제가 열렸어요. 같이 다리를 건너 구경할까요?",
+        "request": "접은 종이를 책 사이에 끼우고, 남은 붓은 깨끗이 씻어 주세요."
+      },
+      "voices": {
+        "n1": {
+          "0": 0.73,
+          "2": 0.18,
+          "5": 0.09
+        },
+        "n2": {
+          "1": 0.57,
+          "9": 0.43
+        },
+        "n3": {
+          "2": 0.44,
+          "4": 0.32,
+          "0": 0.24
+        },
+        "n4": {
+          "6": 0.28,
+          "7": 0.49,
+          "9": 0.23
+        },
+        "n5": {
+          "family": "Mimic 3 KSS",
+          "pitch_ratio": 0.9,
+          "formant_ratio": 0.95
+        }
+      }
+    }
+  }
+}

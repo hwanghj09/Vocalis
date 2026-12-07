@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import anchors from '../src/engine/korean-style-anchors.json'
-import { estimateKoreanStyle } from '../src/engine/korean-style'
+import atlas from '../src/engine/korean-style-atlas.json'
+import { canSpeakWithKss, estimateKoreanBlend, estimateKoreanStyle } from '../src/engine/korean-style'
+import { nativeResonanceCandidates } from '../src/engine/native-voice-resonance'
 
 describe('reference-guided Korean synthesis', () => {
   it('uses a matching style without adding an unrelated preset', () => {
@@ -20,5 +22,38 @@ describe('reference-guided Korean synthesis', () => {
     expect(estimateKoreanStyle(anchors[0].map(value => -value))).toBeUndefined()
     expect(estimateKoreanStyle([0, 1, 2])).toBeUndefined()
     expect(estimateKoreanStyle()).toBeUndefined()
+  })
+
+  it('can recover a blend from recorded mixed-style examples', () => {
+    const pair = atlas.pairs.find(({ styles }) => styles[0] === 0 && styles[1] === 5)!
+    const weights = estimateKoreanBlend(pair.points[0].features)!
+    expect(weights[0]).toBeCloseTo(0.5)
+    expect(weights[5]).toBeCloseTo(0.5)
+    expect(weights.reduce((sum, value) => sum + value, 0)).toBeCloseTo(1)
+  })
+
+  it('requires a matching voice and enough syllables for direct KSS synthesis', () => {
+    const sentence = '오래 걸어왔더니 멀리 작은 마을이 하나 보입니다.'
+    expect(canSpeakWithKss(sentence, atlas.mimic3)).toBe(true)
+    expect(canSpeakWithKss('반갑습니다. 오늘은 만나서 정말 기분이 좋습니다.', atlas.mimic3)).toBe(false)
+    expect(canSpeakWithKss(sentence, anchors[0])).toBe(false)
+  })
+
+  it('changes voiced resonance without changing the duration or silent margins', () => {
+    const rate = 22050
+    const source = Float32Array.from({ length: rate }, (_, i) => {
+      if (i < 2000 || i >= rate - 2000) return 0
+      const phase = 2 * Math.PI * 172 * i / rate
+      return 0.11 * Math.sin(phase) + 0.07 * Math.sin(3 * phase) + 0.05 * Math.sin(5 * phase)
+    })
+    const candidates = [...nativeResonanceCandidates(source, rate)]
+    expect(candidates).toHaveLength(4)
+    for (const samples of candidates) {
+      expect(samples.length).toBe(source.length)
+      expect(samples.slice(0, 1200).every(value => value === 0)).toBe(true)
+      expect(samples.slice(-1200).every(value => value === 0)).toBe(true)
+      expect(samples.every(Number.isFinite)).toBe(true)
+      expect(samples.some((value, i) => Math.abs(value - source[i]) > 0.01)).toBe(true)
+    }
   })
 })
