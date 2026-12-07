@@ -86,13 +86,26 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
               const convert = (samples: Float32Array, rate: number, start: number, end: number, retainConsonants = false) =>
                 recordedSpeech(data.wasm, samples, rate, data.pitchSteps, speaker, fraction => progress(start + (end - start) * fraction),
                   { referenceProsody: data.prosody, textTimbre: true, retainConsonants })
-              let fallbackStart = 0
+              let nativeProgress = 0
+              try {
+                const { speakWithKoreanStyle } = await import('./korean-style')
+                const native = await speakWithKoreanStyle(data.wasm, text, speaker, data.pitchSteps ?? 0, fraction => {
+                  nativeProgress = 0.32 * fraction
+                  progress(nativeProgress)
+                })
+                if (native) {
+                  progress(1)
+                  return { ...native, method: 'neural', pronunciation: 'korean-supertonic', speaker } satisfies GeneratedVoice
+                }
+              } catch (error) { console.warn('Reference-guided Korean style unavailable', error) }
+              let fallbackStart = nativeProgress
               try {
                 const { makeSupertonicSpeech, SUPERTONIC_SPEECH_RATE } = await import('./supertonic')
                 const { preservesSpeechDetail } = await import('./consonant-detail')
-                const draft = await makeSupertonicSpeech(data.wasm, text, fraction => progress(0.24 * fraction))
+                const draftEnd = nativeProgress + (1 - nativeProgress) * 0.24
+                const draft = await makeSupertonicSpeech(data.wasm, text, fraction => progress(nativeProgress + (draftEnd - nativeProgress) * fraction))
                 fallbackStart = 0.72
-                const converted = await convert(draft, SUPERTONIC_SPEECH_RATE, 0.24, fallbackStart, true)
+                const converted = await convert(draft, SUPERTONIC_SPEECH_RATE, draftEnd, fallbackStart, true)
                 if (converted && preservesSpeechDetail(draft, converted.samples, converted.rate)) {
                   return { ...converted, pronunciation: 'korean-supertonic' } satisfies GeneratedVoice
                 }

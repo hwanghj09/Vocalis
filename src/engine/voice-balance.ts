@@ -49,13 +49,13 @@ export function voiceBalance(signal: Float32Array, rate: number) {
     sum + weight * typical[clamp(band + i - 3, 0, BAND_COUNT - 1)], 0) / SMOOTH_WEIGHT)
 }
 
-export function matchVoiceBalance(input: Float32Array<ArrayBuffer>, rate: number, reference?: number[]) {
+export function matchVoiceBalance(input: Float32Array<ArrayBuffer>, rate: number, reference?: number[], strength = 0.8) {
   if (!Array.isArray(reference) || reference.length !== BAND_COUNT || !reference.every(Number.isFinite)) return input
   const measured = voiceBalance(input, rate)
   if (!measured) return input
   const difference = reference.map((value, band) => value - measured[band])
   const center = median(difference)
-  const gains = [1, ...difference.map(db => 10 ** (0.8 * clamp(db - center, -7, 7) / 20)), 1]
+  const gains = [1, ...difference.map(db => 10 ** (strength * clamp(db - center, -7, 7) / 20)), 1]
   const frequencies = [0, ...BANDS, RATE / 2]
   const real = new Float64Array(FFT_SIZE)
   const imag = new Float64Array(FFT_SIZE)

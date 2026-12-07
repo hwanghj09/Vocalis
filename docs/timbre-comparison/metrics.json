@@ -1,0 +1,739 @@
+{
+  "baseline_revision": "2748107",
+  "wespeaker_model_sha256": "5ef208a9da1453335308a6b6f4e6dfbd7e183a38b604de0a57664f45d257fe94",
+  "holdout_mixtures": {
+    "h1": {
+      "1": 0.64,
+      "6": 0.36
+    },
+    "h2": {
+      "3": 0.55,
+      "8": 0.45
+    },
+    "h3": {
+      "5": 0.75,
+      "9": 0.25
+    },
+    "h4": {
+      "6": 0.55,
+      "8": 0.45
+    }
+  },
+  "summaries": {
+    "previous": {
+      "before": {
+        "wespeaker": 0.719895,
+        "zipformer_cer": 0.161616,
+        "whisper_cer": 0.252104
+      },
+      "after": {
+        "wespeaker": 0.925553,
+        "zipformer_cer": 0.080177,
+        "whisper_cer": 0.180556
+      }
+    },
+    "holdout": {
+      "before": {
+        "wespeaker": 0.733356,
+        "zipformer_cer": 0.256285,
+        "whisper_cer": 0.335466
+      },
+      "after": {
+        "wespeaker": 0.866944,
+        "zipformer_cer": 0.102694,
+        "whisper_cer": 0.210045
+      }
+    },
+    "holdout_supertonic": {
+      "before": {
+        "wespeaker": 0.719639,
+        "zipformer_cer": 0.303521,
+        "whisper_cer": 0.362233
+      },
+      "after": {
+        "wespeaker": 0.886623,
+        "zipformer_cer": 0.111532,
+        "whisper_cer": 0.205457
+      }
+    },
+    "holdout_mimic3": {
+      "before": {
+        "wespeaker": 0.788226,
+        "zipformer_cer": 0.06734,
+        "whisper_cer": 0.228395
+      },
+      "after": {
+        "wespeaker": 0.788226,
+        "zipformer_cer": 0.06734,
+        "whisper_cer": 0.228395
+      }
+    },
+    "holdout_by_voice": {
+      "h1": {
+        "before": {
+          "wespeaker": 0.73749,
+          "zipformer_cer": 0.361953,
+          "whisper_cer": 0.366161
+        },
+        "after": {
+          "wespeaker": 0.798886,
+          "zipformer_cer": 0.271044,
+          "whisper_cer": 0.275252
+        }
+      },
+      "h2": {
+        "before": {
+          "wespeaker": 0.682881,
+          "zipformer_cer": 0.367284,
+          "whisper_cer": 0.317901
+        },
+        "after": {
+          "wespeaker": 0.909408,
+          "zipformer_cer": 0.054994,
+          "whisper_cer": 0.176206
+        }
+      },
+      "h3": {
+        "before": {
+          "wespeaker": 0.740861,
+          "zipformer_cer": 0.202581,
+          "whisper_cer": 0.345398
+        },
+        "after": {
+          "wespeaker": 0.908959,
+          "zipformer_cer": 0.095399,
+          "whisper_cer": 0.166667
+        }
+      },
+      "h4": {
+        "before": {
+          "wespeaker": 0.717324,
+          "zipformer_cer": 0.282267,
+          "whisper_cer": 0.419473
+        },
+        "after": {
+          "wespeaker": 0.929238,
+          "zipformer_cer": 0.024691,
+          "whisper_cer": 0.203704
+        }
+      },
+      "h5": {
+        "before": {
+          "wespeaker": 0.788226,
+          "zipformer_cer": 0.06734,
+          "whisper_cer": 0.228395
+        },
+        "after": {
+          "wespeaker": 0.788226,
+          "zipformer_cer": 0.06734,
+          "whisper_cer": 0.228395
+        }
+      }
+    }
+  },
+  "utterances": {
+    "previous": {
+      "a-end": {
+        "voice": "a",
+        "text": "옷을 입고 밖으로 나갑니다.",
+        "before": {
+          "wespeaker": 0.765947,
+          "campp": 0.486523,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "옷을 입고 밖으로 나갑니다.",
+          "whisper": "옷을 입고 밖으로 나갑니다.",
+          "seconds": 2.35483
+        },
+        "after": {
+          "wespeaker": 0.90103,
+          "campp": 0.888901,
+          "zipformer_cer": 0.181818,
+          "whisper_cer": 1.0,
+          "zipformer": "옷을 입고 밖으로 나간다.",
+          "whisper": "옷을 입고 밖으로 나갑니다. 옷을 입고 밖으로 나갑니다.",
+          "seconds": 2.443447
+        }
+      },
+      "a-link": {
+        "voice": "a",
+        "text": "국물이 식기 전에 먹읍시다.",
+        "before": {
+          "wespeaker": 0.673816,
+          "campp": 0.423269,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.363636,
+          "zipformer": "국물이 씻기 전에 먹읍시다.",
+          "whisper": "9월이 쉽기 전에 먹으시다",
+          "seconds": 2.432789
+        },
+        "after": {
+          "wespeaker": 0.900865,
+          "campp": 0.916051,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.181818,
+          "zipformer": "국물이 씻기 전에 먹읍시다.",
+          "whisper": "국물이 시키 전에 먹읍시다.",
+          "seconds": 2.524444
+        }
+      },
+      "a-long2": {
+        "voice": "a",
+        "text": "창문 밖에 꽃이 예쁘게 피었어요. 국물은 식기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+        "before": {
+          "wespeaker": 0.776695,
+          "campp": 0.612708,
+          "zipformer_cer": 0.055556,
+          "whisper_cer": 0.111111,
+          "zipformer": "창문밖에 꽃이 예쁘게 피웠어요. 국물은 씻기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "whisper": "창문 밖에 꽃이 예쁘게 피웠어요. 국물은 시키 전에 드세요. 책 읽고 나면 같이 산책할까요?",
+          "seconds": 8.731066
+        },
+        "after": {
+          "wespeaker": 0.932221,
+          "campp": 0.938336,
+          "zipformer_cer": 0.055556,
+          "whisper_cer": 0.055556,
+          "zipformer": "창문밖에 꽃이 예쁘게 피웠어요. 국물은 씻기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "whisper": "창문 밖에 꽃이 예쁘게 비었어요. 국물은 쉽기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "seconds": 9.042948
+        }
+      },
+      "a-preview": {
+        "voice": "a",
+        "text": "안녕하세요. 제 목소리입니다.",
+        "before": {
+          "wespeaker": 0.701913,
+          "campp": 0.487453,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요? 제 목소리다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.383673
+        },
+        "after": {
+          "wespeaker": 0.946922,
+          "campp": 0.918076,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.472109
+        }
+      },
+      "c-end": {
+        "voice": "c",
+        "text": "옷을 입고 밖으로 나갑니다.",
+        "before": {
+          "wespeaker": 0.486509,
+          "campp": 0.302588,
+          "zipformer_cer": 0.181818,
+          "whisper_cer": 0.272727,
+          "zipformer": "옷을 입고 밖으로 나감 이다.",
+          "whisper": "우수 랫고 밖으로 나갑니다.",
+          "seconds": 3.190204
+        },
+        "after": {
+          "wespeaker": 0.891153,
+          "campp": 0.886545,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "옷을 입고 밖으로 나갑니다.",
+          "whisper": "옷을 입고 밖으로 나갑니다.",
+          "seconds": 2.520272
+        }
+      },
+      "c-link": {
+        "voice": "c",
+        "text": "국물이 식기 전에 먹읍시다.",
+        "before": {
+          "wespeaker": 0.769515,
+          "campp": 0.543445,
+          "zipformer_cer": 0.272727,
+          "whisper_cer": 0.545455,
+          "zipformer": "굴이 씻기 전에 먹읍시다.",
+          "whisper": "궁금해시피 전에 먹으시다",
+          "seconds": 2.432789
+        },
+        "after": {
+          "wespeaker": 0.89218,
+          "campp": 0.874102,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.181818,
+          "zipformer": "국물이 씻기 전에 먹읍시다.",
+          "whisper": "국물이 시키 전에 먹읍시다.",
+          "seconds": 2.603991
+        }
+      },
+      "c-long2": {
+        "voice": "c",
+        "text": "창문 밖에 꽃이 예쁘게 피었어요. 국물은 식기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+        "before": {
+          "wespeaker": 0.816187,
+          "campp": 0.66083,
+          "zipformer_cer": 0.055556,
+          "whisper_cer": 0.055556,
+          "zipformer": "창문밖에 꽃이 예쁘게 피웠어요. 국물은 씻기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "whisper": "창문 밖에 꽃이 예쁘게 피었어요. 국물은 시키 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "seconds": 8.731066
+        },
+        "after": {
+          "wespeaker": 0.956671,
+          "campp": 0.960686,
+          "zipformer_cer": 0.055556,
+          "whisper_cer": 0.055556,
+          "zipformer": "창문밖에 꽃이 예쁘게 피웠어요. 국물은 씻기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "whisper": "창문 밖에 꽃이 예쁘게 피었어요. 국물은 시키 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "seconds": 9.317415
+        }
+      },
+      "c-preview": {
+        "voice": "c",
+        "text": "안녕하세요. 제 목소리입니다.",
+        "before": {
+          "wespeaker": 0.737198,
+          "campp": 0.644063,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.383673
+        },
+        "after": {
+          "wespeaker": 0.925252,
+          "campp": 0.90588,
+          "zipformer_cer": 0.083333,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요 목소리 입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.568526
+        }
+      },
+      "d-end": {
+        "voice": "d",
+        "text": "옷을 입고 밖으로 나갑니다.",
+        "before": {
+          "wespeaker": 0.739499,
+          "campp": 0.43633,
+          "zipformer_cer": 0.272727,
+          "whisper_cer": 0.818182,
+          "zipformer": "옷을 입고 다 끊어 나갑니다.",
+          "whisper": "우수일 거 다 끌어내립니다",
+          "seconds": 3.190204
+        },
+        "after": {
+          "wespeaker": 0.933972,
+          "campp": 0.863258,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.181818,
+          "zipformer": "옷을 입고 밖으로 나가 니다.",
+          "whisper": "옷을 입고 밖으로 나가입니다",
+          "seconds": 2.179048
+        }
+      },
+      "d-link": {
+        "voice": "d",
+        "text": "국물이 식기 전에 먹읍시다.",
+        "before": {
+          "wespeaker": 0.659976,
+          "campp": 0.403217,
+          "zipformer_cer": 0.454545,
+          "whisper_cer": 0.636364,
+          "zipformer": "국물이 쉽게 전해 바 봅시다.",
+          "whisper": "공무죄이 시기 전에 먹었습니다.",
+          "seconds": 2.934785
+        },
+        "after": {
+          "wespeaker": 0.951427,
+          "campp": 0.850815,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.454545,
+          "zipformer": "국물이 식기전을 먹읍시다.",
+          "whisper": "국물이 시키잖아 먹합시다",
+          "seconds": 2.248118
+        }
+      },
+      "d-long2": {
+        "voice": "d",
+        "text": "창문 밖에 꽃이 예쁘게 피었어요. 국물은 식기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+        "before": {
+          "wespeaker": 0.788038,
+          "campp": 0.614707,
+          "zipformer_cer": 0.055556,
+          "whisper_cer": 0.138889,
+          "zipformer": "창문밖에 꽃이 예쁘게 비었어요. 국물은 씻기 전에 드세요, 책을 읽고 나면 같이 산책할까요?",
+          "whisper": "창문받게 꽃이 예쁘게 비웠어요. 국물은 쉽기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "seconds": 8.731066
+        },
+        "after": {
+          "wespeaker": 0.940843,
+          "campp": 0.916343,
+          "zipformer_cer": 0.055556,
+          "whisper_cer": 0.055556,
+          "zipformer": "창문밖에 꽃이 예쁘게 비었어요. 국물은 씻기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "whisper": "창문 밖에 꽃이 예쁘게 비었어요. 국물은 쉽기 전에 드세요. 책을 읽고 나면 같이 산책할까요?",
+          "seconds": 7.933469
+        }
+      },
+      "d-preview": {
+        "voice": "d",
+        "text": "안녕하세요. 제 목소리입니다.",
+        "before": {
+          "wespeaker": 0.723444,
+          "campp": 0.425202,
+          "zipformer_cer": 0.333333,
+          "whisper_cer": 0.083333,
+          "zipformer": "아니, 하세요 저 목소리 립니다.",
+          "whisper": "안녕하세요. 제 목소리를입니다.",
+          "seconds": 4.104853
+        },
+        "after": {
+          "wespeaker": 0.934094,
+          "campp": 0.904894,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요 제 목소리다.",
+          "whisper": "안녕하세요. 제 목소리 입니다.",
+          "seconds": 3.188707
+        }
+      }
+    },
+    "holdout": {
+      "h1-preview": {
+        "voice": "h1",
+        "text": "안녕하세요. 제 목소리입니다.",
+        "before": {
+          "wespeaker": 0.765575,
+          "campp": 0.302219,
+          "zipformer_cer": 0.5,
+          "whisper_cer": 0.083333,
+          "zipformer": "아니아 제역 제 목소리 립니다.",
+          "whisper": "안녕하세요. 제 목소리를입니다.",
+          "seconds": 4.104853
+        },
+        "after": {
+          "wespeaker": 0.765575,
+          "campp": 0.302219,
+          "zipformer_cer": 0.5,
+          "whisper_cer": 0.083333,
+          "zipformer": "아니아 제역 제 목소리 립니다.",
+          "whisper": "안녕하세요. 제 목소리를입니다.",
+          "seconds": 4.104853
+        },
+        "bit_identical": true
+      },
+      "h1-read": {
+        "voice": "h1",
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "before": {
+          "wespeaker": 0.750711,
+          "campp": 0.334459,
+          "zipformer_cer": 0.222222,
+          "whisper_cer": 0.333333,
+          "zipformer": "밤늦게 옆집에 택배가 왔어. 산자를 여러 아래든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 탑백을 하셨어요. 산자를 열어았는 책을 읽어볼까요?",
+          "seconds": 6.728707
+        },
+        "after": {
+          "wespeaker": 0.750711,
+          "campp": 0.334459,
+          "zipformer_cer": 0.222222,
+          "whisper_cer": 0.333333,
+          "zipformer": "밤늦게 옆집에 택배가 왔어. 산자를 여러 아래든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 탑백을 하셨어요. 산자를 열어았는 책을 읽어볼까요?",
+          "seconds": 6.728707
+        },
+        "bit_identical": true
+      },
+      "h1-request": {
+        "voice": "h1",
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "before": {
+          "wespeaker": 0.696184,
+          "campp": 0.31219,
+          "zipformer_cer": 0.363636,
+          "whisper_cer": 0.681818,
+          "zipformer": "저젠 무슨 밖에 널고 식탁 위에 따뜻한 그걸 너와 주세요.",
+          "whisper": "자전우스는 밖에 넓고 식탁이 있다 뜯은 구글로 하 주세요",
+          "seconds": 4.629841
+        },
+        "after": {
+          "wespeaker": 0.880373,
+          "campp": 0.852007,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.409091,
+          "zipformer": "저지 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승 밖에 넓고 식탁 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 4.785669
+        }
+      },
+      "h2-preview": {
+        "voice": "h2",
+        "text": "안녕하세요. 제 목소리입니다.",
+        "before": {
+          "wespeaker": 0.689141,
+          "campp": 0.324317,
+          "zipformer_cer": 0.416667,
+          "whisper_cer": 0.083333,
+          "zipformer": "아니요. 제 목소리 립니다.",
+          "whisper": "안녕하세요. 제 목소리를입니다.",
+          "seconds": 4.104853
+        },
+        "after": {
+          "wespeaker": 0.861505,
+          "campp": 0.811917,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.280726
+        }
+      },
+      "h2-read": {
+        "voice": "h2",
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "before": {
+          "wespeaker": 0.704272,
+          "campp": 0.321204,
+          "zipformer_cer": 0.185185,
+          "whisper_cer": 0.37037,
+          "zipformer": "밤늦게 옆집에 뜯었어요. 선자를 열어 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 탈백하셨어요. 잔재를 연완하냐든 책을 읽어볼까요?",
+          "seconds": 6.728707
+        },
+        "after": {
+          "wespeaker": 0.927611,
+          "campp": 0.909983,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.074074,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 열어아내든 책을 읽어볼까요?",
+          "seconds": 5.689388
+        }
+      },
+      "h2-request": {
+        "voice": "h2",
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "before": {
+          "wespeaker": 0.65523,
+          "campp": 0.336588,
+          "zipformer_cer": 0.5,
+          "whisper_cer": 0.5,
+          "zipformer": "저질 받게, 널고, 식탁에 따뜻한 그걸 놔주세요.",
+          "whisper": "자전우슴 밖에 넓고 식당에 따뜻한 구글로 하 주세요",
+          "seconds": 4.629841
+        },
+        "after": {
+          "wespeaker": 0.939108,
+          "campp": 0.922045,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.454545,
+          "zipformer": "저 준 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저즌os은 밖에 넓고 식탁이의 따뜻한 구글로아주세요.",
+          "seconds": 4.696054
+        }
+      },
+      "h3-preview": {
+        "voice": "h3",
+        "text": "안녕하세요. 제 목소리입니다.",
+        "before": {
+          "wespeaker": 0.69454,
+          "campp": 0.492402,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.083333,
+          "zipformer": "안녕하세요 저 목소리 립니다.",
+          "whisper": "안녕하세요. 제 목소리를입니다.",
+          "seconds": 4.104853
+        },
+        "after": {
+          "wespeaker": 0.843677,
+          "campp": 0.831174,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.462268
+        }
+      },
+      "h3-read": {
+        "voice": "h3",
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "before": {
+          "wespeaker": 0.772187,
+          "campp": 0.394342,
+          "zipformer_cer": 0.259259,
+          "whisper_cer": 0.407407,
+          "zipformer": "밤늦게 옆집에 택배가 왔어. 선자를 여러 든 책을 읽어볼 때요?",
+          "whisper": "반드게 옆집에 탈백하셨어요. 산자를 열어았는 책 읽어볼까요?",
+          "seconds": 6.728707
+        },
+        "after": {
+          "wespeaker": 0.935577,
+          "campp": 0.915771,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.0,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요. 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에든 책을 읽어볼까요?",
+          "seconds": 6.33161
+        }
+      },
+      "h3-request": {
+        "voice": "h3",
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "before": {
+          "wespeaker": 0.755855,
+          "campp": 0.391618,
+          "zipformer_cer": 0.181818,
+          "whisper_cer": 0.545455,
+          "zipformer": "젖은 옷은 밖에 널고 싶다기에 따뜻한 국을 모아 주세요.",
+          "whisper": "자진 못 쓴 밖에 넓고 싶다기에 따뜻한 구글 넣어 주세요",
+          "seconds": 4.629841
+        },
+        "after": {
+          "wespeaker": 0.947624,
+          "campp": 0.906714,
+          "zipformer_cer": 0.045455,
+          "whisper_cer": 0.5,
+          "zipformer": "젓은 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승, 박개 넓고 식탁 위에 따뜻한 구글 넣어주세요.",
+          "seconds": 5.315193
+        }
+      },
+      "h4-preview": {
+        "voice": "h4",
+        "text": "안녕하세요. 제 목소리입니다.",
+        "before": {
+          "wespeaker": 0.706952,
+          "campp": 0.438343,
+          "zipformer_cer": 0.166667,
+          "whisper_cer": 0.083333,
+          "zipformer": "안녕하세요 저 목소리 립니다.",
+          "whisper": "안녕하세요. 제 목소리를입니다.",
+          "seconds": 4.104853
+        },
+        "after": {
+          "wespeaker": 0.926693,
+          "campp": 0.880164,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요. 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.362222
+        }
+      },
+      "h4-read": {
+        "voice": "h4",
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "before": {
+          "wespeaker": 0.73411,
+          "campp": 0.395957,
+          "zipformer_cer": 0.407407,
+          "whisper_cer": 0.62963,
+          "zipformer": "밤늦게 옆집에 때 빼고 왔어. 선자를 여러 든 책을 읽어볼다",
+          "whisper": "반대게 옆집에 띠빛어. 잔재를 열어았는 최근을 고붙다요.",
+          "seconds": 6.728707
+        },
+        "after": {
+          "wespeaker": 0.913971,
+          "campp": 0.901305,
+          "zipformer_cer": 0.074074,
+          "whisper_cer": 0.111111,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요 상자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상자를 여러 안에 등책을 읽어볼까요?",
+          "seconds": 6.03805
+        }
+      },
+      "h4-request": {
+        "voice": "h4",
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "before": {
+          "wespeaker": 0.710909,
+          "campp": 0.542391,
+          "zipformer_cer": 0.272727,
+          "whisper_cer": 0.545455,
+          "zipformer": "저젠 무슨 밖에 널고 식탁에 따뜻한 국을 모아 주세요.",
+          "whisper": "자진 웃음 밖에 넓고 싶다기에 따뜻한 구글 넣어 주세요",
+          "seconds": 4.629841
+        },
+        "after": {
+          "wespeaker": 0.947051,
+          "campp": 0.939196,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.5,
+          "zipformer": "젖은 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호승, 박개 넓고 식탁 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 5.069751
+        }
+      },
+      "h5-preview": {
+        "voice": "h5",
+        "text": "안녕하세요. 제 목소리입니다.",
+        "before": {
+          "wespeaker": 0.789683,
+          "campp": 0.451873,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요? 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.383673
+        },
+        "after": {
+          "wespeaker": 0.789683,
+          "campp": 0.451873,
+          "zipformer_cer": 0.0,
+          "whisper_cer": 0.0,
+          "zipformer": "안녕하세요? 제 목소리입니다.",
+          "whisper": "안녕하세요. 제 목소리입니다.",
+          "seconds": 3.383673
+        },
+        "bit_identical": true
+      },
+      "h5-read": {
+        "voice": "h5",
+        "text": "밤늦게 옆집에 택배가 왔어요. 상자를 열어 안에 든 책을 읽어 볼까요?",
+        "before": {
+          "wespeaker": 0.787523,
+          "campp": 0.628977,
+          "zipformer_cer": 0.111111,
+          "whisper_cer": 0.185185,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요. 프자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상절을 열어야 하는 책을 읽어볼까요?",
+          "seconds": 6.117551
+        },
+        "after": {
+          "wespeaker": 0.787523,
+          "campp": 0.628977,
+          "zipformer_cer": 0.111111,
+          "whisper_cer": 0.185185,
+          "zipformer": "밤늦게 옆집에 택배가 왔어요. 프자를 여러 안에 든 책을 읽어볼까요?",
+          "whisper": "밤늦게 옆집에 택배가 왔어요. 상절을 열어야 하는 책을 읽어볼까요?",
+          "seconds": 6.117551
+        },
+        "bit_identical": true
+      },
+      "h5-request": {
+        "voice": "h5",
+        "text": "젖은 옷은 밖에 널고, 식탁 위에 따뜻한 국을 놓아 주세요.",
+        "before": {
+          "wespeaker": 0.787471,
+          "campp": 0.543198,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.5,
+          "zipformer": "첫 준 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호스는 밖에 넓고 식당 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 5.131565
+        },
+        "after": {
+          "wespeaker": 0.787471,
+          "campp": 0.543198,
+          "zipformer_cer": 0.090909,
+          "whisper_cer": 0.5,
+          "zipformer": "첫 준 옷은 밖에 널고 식탁 위에 따뜻한 국을 놓아주세요.",
+          "whisper": "저진호스는 밖에 넓고 식당 위에 따뜻한 구글로 하 주세요.",
+          "seconds": 5.131565
+        },
+        "bit_identical": true
+      }
+    }
+  }
+}

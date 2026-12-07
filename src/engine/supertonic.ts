@@ -7,7 +7,8 @@ export const SUPERTONIC_SPEECH_RATE = 22050
 const CHUNK = 3072
 const CHANNELS = 144
 const STEPS = 8
-const PRESET = 4
+export const DEFAULT_KOREAN_STYLE = 4
+export const KOREAN_STYLES = 10
 const PAUSE = Math.round(0.18 * SUPERTONIC_SPEECH_RATE)
 
 function clauses(text: string) {
@@ -32,11 +33,20 @@ async function asset(engineUrl: string, name: string) {
   return response.arrayBuffer()
 }
 
-function styleTensors(bytes: ArrayBuffer) {
-  const ttlSize = 50 * 256, dpSize = 8 * 16, count = 10
+function styleTensors(bytes: ArrayBuffer, weights: readonly number[]) {
+  const ttlSize = 50 * 256, dpSize = 8 * 16, count = KOREAN_STYLES
   if (bytes.byteLength !== 48 + 4 * count * (ttlSize + dpSize)) throw new Error('한국어 발화 설정을 읽을 수 없습니다.')
-  const ttl = new Tensor('float32', new Float32Array(bytes, 48 + PRESET * ttlSize * 4, ttlSize), [1, 50, 256])
-  const dp = new Tensor('float32', new Float32Array(bytes, 48 + (count * ttlSize + PRESET * dpSize) * 4, dpSize), [1, 8, 16])
+  const compose = (offset: number, size: number) => {
+    const values = new Float32Array(size)
+    for (const [id, weight] of weights.entries()) {
+      if (!weight) continue
+      const preset = new Float32Array(bytes, offset + id * size * 4, size)
+      for (let i = 0; i < size; i++) values[i] += weight * preset[i]
+    }
+    return values
+  }
+  const ttl = new Tensor('float32', compose(48, ttlSize), [1, 50, 256])
+  const dp = new Tensor('float32', compose(48 + count * ttlSize * 4, dpSize), [1, 8, 16])
   return { ttl, dp }
 }
 
@@ -74,12 +84,12 @@ function noise(length: number) {
   return data
 }
 
-export async function makeSupertonicSpeech(engineUrl: string, text: string, progress?: (fraction: number) => void) {
+export async function makeSupertonicSpeech(engineUrl: string, text: string, progress?: (fraction: number) => void, styleWeights?: readonly number[]) {
   const phrases = clauses(text)
   if (!phrases.length) throw new Error('읽을 수 있는 한글을 입력하세요.')
   const [index, styles] = await Promise.all([asset(engineUrl, 'unicode_indexer.bin'), asset(engineUrl, 'voice.bin')])
   const indexer = new Int32Array(index)
-  const style = styleTensors(styles)
+  const style = styleTensors(styles, styleWeights ?? Array.from({ length: KOREAN_STYLES }, (_, id) => Number(id === DEFAULT_KOREAN_STYLE)))
   const sessions: InferenceSession[] = []
   const load = async (name: string) => {
     const session = await loadVoiceModel(engineUrl, 'supertonic/' + name + '.int8')
