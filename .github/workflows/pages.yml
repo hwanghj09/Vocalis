@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -45,6 +46,18 @@ jobs:
             npx --no-install playwright-core install --with-deps --only-shell chromium
           fi
           npm run test:browser
+      - name: Save current app assets
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vocalis-app-assets
+          path: dist/assets
+          retention-days: 7
+      - name: Retain recent deployment assets
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/retain-pages-assets.sh
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

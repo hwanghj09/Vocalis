@@ -108,7 +108,12 @@ export default function App() {
       if ('error' in data) setIssue(data.error)
       else finish(data.value as Jobs[K]['output'])
     }
-    worker.onerror = () => { stopJob(); setIssue('계산 워커를 시작하지 못했습니다.') }
+    worker.onerror = event => {
+      if (active.current !== worker) return
+      console.warn('Calculation worker failed', event.message)
+      stopJob()
+      setIssue('계산 워커를 시작하지 못했습니다. 작업을 다시 시도하세요. 계속 실패하면 저장할 목소리를 저장한 뒤 페이지를 새로고침하세요.')
+    }
     worker.postMessage({ kind, wasm: WASM, ...input }, transfer)
   }
 
