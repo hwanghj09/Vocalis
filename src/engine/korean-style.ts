@@ -8,6 +8,7 @@ import { planSpeechPitch } from './speech-pitch'
 import { makeSupertonicSpeech, supertonicPhrases, SUPERTONIC_SPEECH_RATE } from './supertonic'
 import { matchVoiceBalance } from './voice-balance'
 import { loadVoiceModel } from './voice-runtime'
+import { hasHangul, hasLatin } from './speech-text'
 import type { InferenceSession } from 'onnxruntime-web/wasm'
 
 export function estimateKoreanStyle(voiceprint?: number[]) {
@@ -108,20 +109,21 @@ async function verifiedStyle(session: InferenceSession, wave: Float32Array<Array
 }
 
 export async function speakWithKoreanStyle(wasm: string, text: string, speaker: SpeakerProfile, steps: number,
-  progress: (fraction: number) => void) {
+  progress: (fraction: number) => void, onDraft?: (samples: Float32Array<ArrayBuffer>) => void) {
   const { voiceprint } = speaker
   if (!validVoiceprint(voiceprint)) return undefined
   const weights = estimateKoreanStyle(voiceprint)
   const alternate = estimateKoreanBlend(voiceprint, weights)
   const styles = [weights, alternate].filter(style => style !== undefined)
-  const steadyKssOpening = canUseSteadyKssOpening(text, voiceprint)
-  const kss = steadyKssOpening || canSpeakWithKss(text, voiceprint)
+  const korean = hasHangul(text) && !hasLatin(text)
+  const steadyKssOpening = korean && canUseSteadyKssOpening(text, voiceprint)
+  const kss = korean && (steadyKssOpening || canSpeakWithKss(text, voiceprint))
   if (!kss && !styles.length) return undefined
 
   const session = await loadVoiceModel(wasm, 'campplus_q8')
   let balanced: Float32Array<ArrayBuffer> | undefined
   let rate = SUPERTONIC_SPEECH_RATE
-  let pronunciation: 'korean-supertonic' | 'korean-vits' = 'korean-supertonic'
+  let pronunciation: 'korean-supertonic' | 'korean-vits' | 'supertonic' = korean ? 'korean-supertonic' : 'supertonic'
   const attempts = styles.length + Number(kss)
   try {
     if (kss) {
@@ -134,11 +136,12 @@ export async function speakWithKoreanStyle(wasm: string, text: string, speaker: 
       if (balanced) { rate = KOREAN_SPEECH_RATE; pronunciation = 'korean-vits' }
     }
     if (!balanced) {
-      const connected = supertonicPhrases(text, true).length < supertonicPhrases(text).length
+      const connected = korean && supertonicPhrases(text, true).length < supertonicPhrases(text).length
       let best: Awaited<ReturnType<typeof verifiedStyle>>
       for (const [index, style] of styles.entries()) {
         const report = (fraction: number) => progress((Number(kss) + index + fraction) / attempts)
         const wave = await makeSupertonicSpeech(wasm, text, report, style, connected && !best)
+        if (!korean && index === 0) onDraft?.(wave)
         const trial = await verifiedStyle(session, wave, rate, speaker, voiceprint)
         if (!trial) continue
         if (!best || (trial.score.mean > best.score.mean + 0.035 && trial.score.minimum >= best.score.minimum - 0.02

@@ -3,7 +3,7 @@ import anchors from '../src/engine/korean-style-anchors.json'
 import atlas from '../src/engine/korean-style-atlas.json'
 import { canSpeakWithKss, estimateKoreanBlend, estimateKoreanStyle } from '../src/engine/korean-style'
 import { nativeResonanceCandidates } from '../src/engine/native-voice-resonance'
-import { supertonicPhrases } from '../src/engine/supertonic'
+import { closestPitchStyle, supertonicPhrases } from '../src/engine/supertonic'
 
 describe('reference-guided Korean synthesis', () => {
   it('uses a matching style without adding an unrelated preset', () => {
@@ -60,6 +60,13 @@ describe('reference-guided Korean synthesis', () => {
 })
 
 describe('Korean phrase context', () => {
+  it('chooses a preset near the reference pitch when no speaker embedding is available', () => {
+    expect(closestPitchStyle(91)?.[6]).toBe(1)
+    expect(closestPitchStyle(241)?.[1]).toBe(1)
+    expect(closestPitchStyle(150)?.reduce((sum, weight) => sum + weight, 0)).toBe(1)
+    expect(closestPitchStyle(NaN)).toBeUndefined()
+  })
+
   it('keeps a short opening and its continuation in the same model context', () => {
     const text = '안녕하십니까. 오늘은 책을 읽어 볼까요?'
     expect(supertonicPhrases(text, true)).toEqual([text])

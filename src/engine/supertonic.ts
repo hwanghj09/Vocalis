@@ -1,6 +1,7 @@
 import { Tensor, type InferenceSession } from 'onnxruntime-web/wasm'
 import { loadVoiceModel } from './voice-runtime'
 import { resample } from './audio'
+import { hasHangul, hasLatin } from './speech-text'
 
 const RATE = 44100
 export const SUPERTONIC_SPEECH_RATE = 22050
@@ -9,6 +10,17 @@ const CHANNELS = 144
 const STEPS = 8
 export const DEFAULT_KOREAN_STYLE = 4
 export const KOREAN_STYLES = 10
+// Median voiced pitch measured on two synthetic Korean calibration sentences
+// for each of the ten styles in the pinned Supertonic 3 bank.
+const STYLE_PITCH = [213.76, 238.35, 169.83, 195.84, 160.89, 138.96, 91.81, 105.69, 119.32, 86.33]
+
+export function closestPitchStyle(f0: number) {
+  if (!Number.isFinite(f0) || f0 <= 0) return undefined
+  const distance = STYLE_PITCH.map(value => Math.abs(Math.log2(value / f0)))
+  const best = distance.indexOf(Math.min(...distance))
+  return STYLE_PITCH.map((_, index) => Number(index === best))
+}
+
 const PAUSE = Math.round(0.18 * SUPERTONIC_SPEECH_RATE)
 
 const syllables = (text: string) => text.match(/[가-힣]/gu)?.length ?? 0
@@ -68,7 +80,8 @@ function styleTensors(bytes: ArrayBuffer, weights: readonly number[]) {
 function textTensors(phrase: string, indexer: Int32Array) {
   const text = phrase.normalize('NFKD').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[‐‑–—]/g, '-')
   const sentence = /[.!?…]$/u.test(text) ? text : text + '.'
-  const ids = Array.from('<ko>' + sentence + '</ko>').flatMap(symbol => {
+  const lang = hasHangul(phrase) ? hasLatin(phrase) ? 'na' : 'ko' : 'en'
+  const ids = Array.from('<' + lang + '>' + sentence + '</' + lang + '>').flatMap(symbol => {
     const id = indexer[symbol.codePointAt(0)!] ?? -1
     if (id >= 0) return [BigInt(id)]
     if (/\p{Letter}/u.test(symbol)) throw new Error('한국어 발음 모델에서 해당 글자를 읽을 수 없습니다.')

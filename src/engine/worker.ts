@@ -11,7 +11,7 @@ import { transferVoice } from './voice-transfer'
 import { hasHangul, hasLatin, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre } from './timbre'
 import { VOWEL_CALIBRATION_VERSION } from './vowel-calibration'
-import { SPEAKER_PROFILE_REVISION, validSpeaker, type SpeakerProfile } from './speaker-profile'
+import { SPEAKER_PROFILE_REVISION, validSpeaker, validVoiceprint, type SpeakerProfile } from './speaker-profile'
 import type { RecordingCue } from './reference-profile'
 
 async function recordedProfile(wasm: string, reference?: Float32Array, cues?: RecordingCue[], saved?: SpeakerProfile) {
@@ -47,7 +47,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'physics': return simulate(data.length / 100, data.cells, data.area1, data.area1, data.loss)
         case 'synthesize': {
           const adjustment = data.mode === 'vowel' ? data.timbre?.find(entry => entry.vowel === data.voice.vowel)?.articulation : undefined
-          const result = (await getChimera(data.wasm)).synthesize(data.voice, data.mode, data.text, undefined, adjustment)
+          const result = (await getChimera(data.wasm)).synthesize(data.voice, data.mode, data.text, undefined, adjustment, true)
           if (data.mode === 'vowel' && data.timbre?.length) {
             result.samples = applySpeechTimbre(result.samples, SYNTH_RATE,
               [{ ipa: data.voice.vowel, kind: 'vowel', t0: 0, t1: result.samples.length / SYNTH_RATE }], data.timbre, progress)
@@ -57,7 +57,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
         case 'transfer': {
           const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
-          const converted = await recordedSpeech(data.wasm, data.speech, RATE, data.pitchSteps, speaker, progress, { calibrate: true })
+          const converted = await recordedSpeech(data.wasm, data.speech, RATE, data.pitchSteps, speaker, progress, { calibrate: true, retainConsonants: true })
           if (converted) return converted
           const { samples } = transferVoice(await getChimera(data.wasm), data.speech, withPitch(data.voice, data.pitchSteps),
             progress, data.noiseReduced, data.timbre, data.prosody)
@@ -81,45 +81,70 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'speak': {
           const text = normalizeSpeechText(data.text)
           const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
-          if (speaker && hasHangul(text) && !hasLatin(text)) {
+          const korean = hasHangul(text) && !hasLatin(text)
+          let preset: Pick<GeneratedVoice, 'samples' | 'rate' | 'pronunciation'> | undefined
+          let nativeDraft: Float32Array<ArrayBuffer> | undefined
+          let nativeProgress = 0
+          let connectFallback = korean
+          if (speaker) {
             try {
-              const convert = (samples: Float32Array, rate: number, start: number, end: number, retainConsonants = false) =>
-                recordedSpeech(data.wasm, samples, rate, data.pitchSteps, speaker, fraction => progress(start + (end - start) * fraction),
-                  { referenceProsody: data.prosody, textTimbre: true, retainConsonants })
-              let nativeProgress = 0
-              let connectFallback = true
-              try {
-                const { hasKssVoice, speakWithKoreanStyle } = await import('./korean-style')
-                // Keep the short-phrase pronunciation route for voices with a close VITS match.
-                connectFallback = !hasKssVoice(speaker.voiceprint)
-                const native = await speakWithKoreanStyle(data.wasm, text, speaker, data.pitchSteps ?? 0, fraction => {
-                  nativeProgress = 0.32 * fraction
-                  progress(nativeProgress)
-                })
-                if (native) {
-                  progress(1)
-                  return { ...native, method: 'neural', speaker } satisfies GeneratedVoice
-                }
-              } catch (error) { console.warn('Reference-guided Korean style unavailable', error) }
-              let fallbackStart = nativeProgress
-              try {
-                const { makeSupertonicSpeech, SUPERTONIC_SPEECH_RATE } = await import('./supertonic')
-                const { preservesSpeechDetail } = await import('./consonant-detail')
-                const draftEnd = nativeProgress + (1 - nativeProgress) * 0.24
-                const draft = await makeSupertonicSpeech(data.wasm, text, fraction => progress(nativeProgress + (draftEnd - nativeProgress) * fraction),
-                  undefined, connectFallback)
-                fallbackStart = 0.72
-                const converted = await convert(draft, SUPERTONIC_SPEECH_RATE, draftEnd, fallbackStart, true)
-                if (converted && preservesSpeechDetail(draft, converted.samples, converted.rate)) {
-                  return { ...converted, pronunciation: 'korean-supertonic' } satisfies GeneratedVoice
-                }
-              } catch (error) { console.warn('Supertonic Korean pronunciation unavailable', error) }
+              const { hasKssVoice, speakWithKoreanStyle } = await import('./korean-style')
+              connectFallback = korean && !hasKssVoice(speaker.voiceprint)
+              const native = await speakWithKoreanStyle(data.wasm, text, speaker, data.pitchSteps ?? 0, fraction => {
+                nativeProgress = 0.32 * fraction
+                progress(nativeProgress)
+              }, draft => { nativeDraft = draft })
+              if (native) {
+                progress(1)
+                return { ...native, method: 'neural', speaker } satisfies GeneratedVoice
+              }
+            } catch (error) { console.warn('Reference-guided speech unavailable', error) }
+          }
+          const convert = (samples: Float32Array, rate: number, start: number, end: number, retainConsonants = true) =>
+            recordedSpeech(data.wasm, samples, rate, data.pitchSteps, speaker, fraction => progress(start + (end - start) * fraction),
+              { referenceProsody: data.prosody, textTimbre: true, retainConsonants })
+          try {
+            const { makeSupertonicSpeech, SUPERTONIC_SPEECH_RATE, closestPitchStyle } = await import('./supertonic')
+            const { preservesSpeechDetail } = await import('./consonant-detail')
+            const draftEnd = nativeProgress + (1 - nativeProgress) * 0.24
+            const { estimateKoreanStyle, estimateKoreanBlend } = await import('./korean-style')
+            const voiceprint = speaker?.voiceprint
+            const style = speaker && korean ? undefined :
+              estimateKoreanStyle(voiceprint) ?? (validVoiceprint(voiceprint) ? estimateKoreanBlend(voiceprint) : undefined) ??
+              closestPitchStyle(data.prosody?.f0 ?? data.voice.f0)
+            const draft = nativeDraft ?? await makeSupertonicSpeech(data.wasm, text,
+              fraction => progress(nativeProgress + (draftEnd - nativeProgress) * fraction), style, connectFallback)
+            preset = { samples: draft, rate: SUPERTONIC_SPEECH_RATE, pronunciation: korean ? 'korean-supertonic' : 'supertonic' }
+            if (speaker) {
+              const converted = await convert(draft, preset.rate, draftEnd, 0.72)
+              if (converted && preservesSpeechDetail(draft, converted.samples, converted.rate)) {
+                return { ...converted, pronunciation: preset.pronunciation } satisfies GeneratedVoice
+              }
+            }
+          } catch (error) { console.warn('Supertonic speech unavailable', error) }
+          if (korean && (speaker || !preset)) {
+            try {
               const { makeKoreanSpeech, KOREAN_SPEECH_RATE } = await import('./korean-speech')
-              const fallbackSynthesis = fallbackStart + 0.27 * (1 - fallbackStart)
-              const spoken = await makeKoreanSpeech(data.wasm, text, fraction => progress(fallbackStart + (fallbackSynthesis - fallbackStart) * fraction))
-              const converted = await convert(spoken, KOREAN_SPEECH_RATE, fallbackSynthesis, 1)
-              if (converted) return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
-            } catch (error) { console.warn('Korean neural pronunciation unavailable', error) }
+              const { preservesSpeechDetail } = await import('./consonant-detail')
+              const spoken = await makeKoreanSpeech(data.wasm, text, fraction => progress(0.72 + 0.08 * fraction))
+              preset ??= { samples: spoken, rate: KOREAN_SPEECH_RATE, pronunciation: 'korean-vits' }
+              if (speaker) {
+                const converted = await convert(spoken, KOREAN_SPEECH_RATE, 0.80, 1, false)
+                if (converted && preservesSpeechDetail(spoken, converted.samples, converted.rate)) {
+                  return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
+                }
+              }
+            } catch (error) { console.warn('Korean fallback speech unavailable', error) }
+          }
+          if (preset) {
+            // A native neural waveform remains intelligible when voice conversion
+            // is unavailable or loses speech detail. Keep the distinction in the UI.
+            const { planSpeechPitch } = await import('./speech-pitch')
+            const adjusted = planSpeechPitch(preset.samples, preset.rate, data.pitchSteps ?? 0, undefined, [])()
+            const peak = adjusted.reduce((value, sample) => Math.max(value, Math.abs(sample)), 0)
+            const samples = peak > 0.98 ? adjusted.map(sample => sample * (0.98 / peak)) : adjusted
+            progress(1)
+            return { ...preset, samples, method: 'preset', speaker } satisfies GeneratedVoice
           }
           const engine = await getChimera(data.wasm)
           let dictionary = ''
@@ -134,10 +159,10 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           const adjusted = withPitch(data.voice, data.pitchSteps)
           const source = speaker ? data.voice : adjusted
           const samples = engine.speak(source, text, dictionary,
-            fraction => progress((speaker ? 0.36 : 1) * fraction), data.timbre, data.prosody)
+            fraction => progress((speaker ? 0.36 : 1) * fraction), data.timbre, data.prosody, true)
           const converted = await recordedSpeech(data.wasm, samples, SYNTH_RATE, data.pitchSteps, speaker, fraction => progress(0.36 + 0.64 * fraction))
           if (converted) return converted
-          const fallback = source === adjusted ? samples : engine.speak(adjusted, text, dictionary, undefined, data.timbre, data.prosody)
+          const fallback = source === adjusted ? samples : engine.speak(adjusted, text, dictionary, undefined, data.timbre, data.prosody, true)
           return { samples: fallback, rate: SYNTH_RATE, method: 'physical', speaker } satisfies GeneratedVoice
         }
         case 'experiment': {

@@ -39,6 +39,12 @@ const SCRIPT = [
   '노을이 진 뒤에는 둥근 달과 반짝이는 별이 하나둘 모습을 드러냈습니다.',
 ]
 
+function synthesisLabel(method?: GeneratedVoice['method']) {
+  if (method === 'neural') return '녹음 기반 합성'
+  if (method === 'preset') return '신경망 합성 · 기본 음색'
+  return '물리 모델 합성'
+}
+
 function ClipPlayer({ clip, fileName, autoPlay = false }: { clip: VoiceClip; fileName?: string; autoPlay?: boolean }) {
   const [cursor, setCursor] = useState(0)
   useEffect(() => setCursor(0), [clip.blob])
@@ -149,7 +155,7 @@ export function VoiceStudio(props: Props) {
             <button className="button" onClick={() => setSection(value => !value)}>{section ? '3D 보기' : '측면 단면'}</button>
             <button className="button" disabled={!enabled} onClick={props.onSave}>목소리 저장</button>
           </div>
-          {preview && <><p className="small muted">{preview.method === 'neural' ? '녹음 기반 합성' : '물리 모델 합성'}</p><ClipPlayer clip={preview} autoPlay /></>}
+          {preview && <><p className="small muted">{synthesisLabel(preview.method)}</p><ClipPlayer clip={preview} autoPlay /></>}
           {model.calibration?.vowels === 1 && <p className="small muted">다른 모음도 또렷하게 발음하면 여러 구간으로 목소리를 맞출 수 있습니다.</p>}
         </div> : <div className="studio-model-empty" aria-hidden="true"><Box size={42} /></div>}
       </Card>
@@ -180,7 +186,7 @@ export function VoiceStudio(props: Props) {
               <button className="button primary full" disabled={!model || !enabled || !speech.clip || !speech.consent} onClick={props.onConvert}><AudioLines size={17} />기준 목소리로 변환</button>
             </>}
             {rendered && <div className="studio-result" data-pronunciation={rendered.pronunciation}>
-              <span className="chip orange-text">{rendered.method === 'neural' ? '녹음 기반 합성' : '물리 모델 합성'}</span>
+              <span className="chip orange-text">{synthesisLabel(rendered.method)}</span>
               <ClipPlayer clip={rendered} fileName={mode === 'text' ? 'Vocalis-spoken-synthetic-voice.wav' : 'Vocalis-converted-synthetic-voice.wav'} />
             </div>}
           </>}

@@ -10,8 +10,8 @@ import type { SpeakerProfile } from './speaker-profile'
 
 type VoiceInput = { voice: Voice; pitchSteps?: number; timbre?: TimbreProfile; prosody?: SpeechProsody | null; speaker?: SpeakerProfile;
   reference?: Float32Array; cues?: RecordingCue[] }
-export type GeneratedVoice = { samples: Float32Array<ArrayBuffer>; rate: number; method: 'neural' | 'physical'; speaker?: SpeakerProfile;
-  pronunciation?: 'korean-vits' | 'korean-supertonic' }
+export type GeneratedVoice = { samples: Float32Array<ArrayBuffer>; rate: number; method: 'neural' | 'preset' | 'physical'; speaker?: SpeakerProfile;
+  pronunciation?: 'korean-vits' | 'korean-supertonic' | 'supertonic' }
 
 export type Jobs = {
   analyze: { input: { samples?: Float32Array; duration: number }; output: Analysis }

@@ -144,7 +144,7 @@ export class Chimera {
   openSustainedVowel(voice: Voice, controls: TractControls, rate: number) {
     const e = this.exports
     const handle = e.engine_new(rate)
-    const setPitch = (pitch: number) => this.setSteadySource(handle, tractPitch(voice, pitch), voice.pressure)
+    const setPitch = (pitch: number) => this.setSteadySource(handle, tractPitch(voice, pitch), voice.pressure, true)
     // Apply the same tongue-tip target to the drawn frame and the sounding tract.
     const setArticulation = (pose: TractControls) => this.setEngineArticulation(handle, this.controlledArticulation(voice, pose), false)
     try {
@@ -174,14 +174,19 @@ export class Chimera {
     e.engine_set_artic(handle, Number(tipFree))
   }
 
-  private setSteadySource(handle: number, f0: number, pressure: number) {
+  private setSteadySource(handle: number, f0: number, pressure: number, expressive = false) {
     const e = this.exports
     const source = new Float64Array(e.memory.buffer, e.engine_values(handle), 32)
     source.fill(NaN)
     source[0] = f0
     source[2] = pressure
     source[7] = 0
-    source[9] = 0
+    // Keep the center pitch and add the engine's low-amplitude physiological drift.
+    source[9] = expressive ? 8 : 0
+    if (expressive) {
+      source[3] = 0.19
+      source[11] = 0.15
+    }
     e.engine_set_source(handle)
   }
 
@@ -259,7 +264,7 @@ export class Chimera {
     return { time: header[10], f0: header[3], lung: header[5], areas: Array.from(view.subarray(0, cells)), rms: Array.from(view.subarray(cells, 2 * cells)), flow: Array.from(view.subarray(2 * cells, 3 * cells)), glottal: Array.from(view.subarray(3 * cells)) }
   }
 
-  speak(voice: Voice, text: string, dictionary = '', progress?: (fraction: number) => void, timbre?: TimbreProfile, prosody?: SpeechProsody | null) {
+  speak(voice: Voice, text: string, dictionary = '', progress?: (fraction: number) => void, timbre?: TimbreProfile, prosody?: SpeechProsody | null, expressive = false) {
     const normalized = normalizeSpeechText(text)
     if (dictionary && !this.dictionaryLoaded) {
       this.call('g2pLoad', { text: dictionary })
@@ -295,7 +300,7 @@ export class Chimera {
       }
     }
     const samples = this.render(voice, 'ipa', '', 2, { plan,
-      progress: timbre?.length ? fraction => progress?.(0.84 * fraction) : progress }).samples
+      progress: timbre?.length ? fraction => progress?.(0.84 * fraction) : progress }, undefined, expressive).samples
     return timbre?.length ? applySpeechTimbre(samples, SYNTH_RATE, plan.segments, timbre, fraction => progress?.(0.84 + 0.16 * fraction)) : samples
   }
 
@@ -313,8 +318,8 @@ export class Chimera {
     })
   }
 
-  synthesize(voice: Voice, mode: SynthesisMode = 'vowel', text = 'ma mi mu', seconds = 2, adjustment?: VowelArticulation): Synthesis {
-    return this.render(voice, mode, text, seconds, undefined, adjustment)
+  synthesize(voice: Voice, mode: SynthesisMode = 'vowel', text = 'ma mi mu', seconds = 2, adjustment?: VowelArticulation, expressive = false): Synthesis {
+    return this.render(voice, mode, text, seconds, undefined, adjustment, expressive)
   }
 
   renderCalibrationVowel(voice: CalibrationVoice, seconds = 0.74, adjustment?: VowelArticulation) {
@@ -322,7 +327,7 @@ export class Chimera {
   }
 
   private render<V extends CalibrationVoice>(voice: V, mode: SynthesisMode, text: string, seconds: number,
-    speech?: { plan: SpeechPlan; progress?: (fraction: number) => void }, adjustment?: VowelArticulation) {
+    speech?: { plan: SpeechPlan; progress?: (fraction: number) => void }, adjustment?: VowelArticulation, expressive = false) {
     const start = performance.now()
     const { tract, transfer } = this.geometry(voice, adjustment)
     const e = this.exports
@@ -332,7 +337,7 @@ export class Chimera {
     try {
       e.engine_set_body(handle, voice.body, 0)
       this.setEngineArticulation(handle, this.articulation(voice, adjustment))
-      this.setSteadySource(handle, voice.f0, voice.pressure)
+      this.setSteadySource(handle, voice.f0, voice.pressure, expressive)
       let duration = clamp(seconds, 0.5, 6)
       if (speech) {
         this.schedule(handle, speech.plan.gestures)

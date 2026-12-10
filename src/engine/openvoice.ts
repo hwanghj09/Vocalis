@@ -20,6 +20,7 @@ const PAD = (FFT_SIZE - HOP) / 2
 const CHANNELS = 192
 const CHUNK_FRAMES = 384
 const CONTEXT_FRAMES = 64
+const OVERLAP_FRAMES = 4
 const CALIBRATION_FRAMES = Math.round(2.6 * MODEL_RATE / HOP)
 const HANN = Float64Array.from({ length: FFT_SIZE }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / FFT_SIZE))
 
@@ -277,18 +278,41 @@ export async function convertVoice(engineUrl: string, speech: Float32Array, rate
           .catch(error => { console.warn('Voice timbre calibration unavailable', error) })
         : undefined
       const timbre = probe?.timbre ?? baseline
-      const remaining = probe ? [[0, probe.first], [probe.last, total]] : [[0, total]]
-      let processed = 0
-      if (probe) {
-        output.set(probe.samples, probe.first * HOP)
-        processed = probe.last - probe.first
-        progress(0.18 + 0.75 * processed / total)
-      }
-      for (const [start, end] of remaining) for (let first = start; first < end; first += CHUNK_FRAMES) {
-        const last = Math.min(end, first + CHUNK_FRAMES)
-        output.set(await render(first, last, timbre), first * HOP)
-        processed += last - first
-        progress(0.18 + 0.75 * processed / total)
+      if (!options.calibrate) {
+        // Text synthesis already validates the pronunciation of its chosen
+        // conversion. Preserve its original rendering windows exactly.
+        const remaining = probe ? [[0, probe.first], [probe.last, total]] : [[0, total]]
+        let processed = 0
+        if (probe) {
+          output.set(probe.samples, probe.first * HOP)
+          processed = probe.last - probe.first
+          progress(0.18 + 0.75 * processed / total)
+        }
+        for (const [start, end] of remaining) for (let first = start; first < end; first += CHUNK_FRAMES) {
+          const last = Math.min(end, first + CHUNK_FRAMES)
+          output.set(await render(first, last, timbre), first * HOP)
+          processed += last - first
+          progress(0.18 + 0.75 * processed / total)
+        }
+      } else if (probe?.first === 0 && probe.last === total) {
+        output.set(probe.samples)
+        progress(0.93)
+      } else {
+        // Neighboring renders have separate context windows. Blend their
+        // overlapping audio to avoid a sharp waveform discontinuity at a seam.
+        for (let first = 0; first < total; first += CHUNK_FRAMES) {
+          const last = Math.min(total, first + CHUNK_FRAMES)
+          const start = Math.max(0, first - OVERLAP_FRAMES)
+          const rendered = await render(start, last, timbre)
+          const overlap = (first - start) * HOP
+          for (let i = 0; i < overlap; i++) {
+            const mix = 0.5 - 0.5 * Math.cos(Math.PI * (i + 1) / overlap)
+            const at = start * HOP + i
+            output[at] += mix * (rendered[i] - output[at])
+          }
+          output.set(rendered.subarray(overlap), first * HOP)
+          progress(0.18 + 0.75 * last / total)
+        }
       }
     } finally { await converter.release() }
   } finally { await encoder.release() }
