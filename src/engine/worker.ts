@@ -87,8 +87,11 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
                 recordedSpeech(data.wasm, samples, rate, data.pitchSteps, speaker, fraction => progress(start + (end - start) * fraction),
                   { referenceProsody: data.prosody, textTimbre: true, retainConsonants })
               let nativeProgress = 0
+              let connectFallback = true
               try {
-                const { speakWithKoreanStyle } = await import('./korean-style')
+                const { hasKssVoice, speakWithKoreanStyle } = await import('./korean-style')
+                // Keep the short-phrase pronunciation route for voices with a close VITS match.
+                connectFallback = !hasKssVoice(speaker.voiceprint)
                 const native = await speakWithKoreanStyle(data.wasm, text, speaker, data.pitchSteps ?? 0, fraction => {
                   nativeProgress = 0.32 * fraction
                   progress(nativeProgress)
@@ -103,7 +106,8 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
                 const { makeSupertonicSpeech, SUPERTONIC_SPEECH_RATE } = await import('./supertonic')
                 const { preservesSpeechDetail } = await import('./consonant-detail')
                 const draftEnd = nativeProgress + (1 - nativeProgress) * 0.24
-                const draft = await makeSupertonicSpeech(data.wasm, text, fraction => progress(nativeProgress + (draftEnd - nativeProgress) * fraction))
+                const draft = await makeSupertonicSpeech(data.wasm, text, fraction => progress(nativeProgress + (draftEnd - nativeProgress) * fraction),
+                  undefined, connectFallback)
                 fallbackStart = 0.72
                 const converted = await convert(draft, SUPERTONIC_SPEECH_RATE, draftEnd, fallbackStart, true)
                 if (converted && preservesSpeechDetail(draft, converted.samples, converted.rate)) {

@@ -25,7 +25,8 @@ function phonemesFor(text: string, engine: ESpeak, voice: Phonemizer) {
   } finally { engine._free(ptr) }
 }
 
-export async function makeKoreanSpeech(engineUrl: string, text: string, progress?: (fraction: number) => void) {
+export async function makeKoreanSpeech(engineUrl: string, text: string, progress?: (fraction: number) => void,
+  steadySyllableTiming = false) {
   const moduleUrl = new URL('../voice-models/espeak-ng.js', engineUrl).href
   const dataUrl = new URL('../voice-models/espeak-ng.data', engineUrl)
   const { default: create } = await import(/* @vite-ignore */ moduleUrl) as {
@@ -51,7 +52,7 @@ export async function makeKoreanSpeech(engineUrl: string, text: string, progress
       const { output } = await session.run({
         input: new Tensor('int64', ids.map(BigInt), [1, ids.length]),
         input_lengths: new Tensor('int64', [BigInt(ids.length)], [1]),
-        scales: new Tensor('float32', [0.55, 1, 0.6], [3]),
+        scales: new Tensor('float32', [0.55, 1, steadySyllableTiming ? 0 : 0.6], [3]),
       })
       try {
         const signal = output.data

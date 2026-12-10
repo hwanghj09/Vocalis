@@ -131,6 +131,7 @@ def main():
     mode.add_argument('--blend-anchors', action='store_true')
     mode.add_argument('--unseen', action='store_true')
     mode.add_argument('--confirmation', action='store_true')
+    mode.add_argument('--manifest', type=Path, help='synthesize the Supertonic voices in a fixed evaluation manifest')
     options = parser.parse_args()
     output, model = options.output, options.model
     output.mkdir(parents=True, exist_ok=True)
@@ -155,6 +156,11 @@ def main():
     elif options.confirmation:
         voices = CONFIRMATION
         calibration, evaluation = CONFIRMATION_CALIBRATION_TEXT, CONFIRMATION_EVALUATION_TEXT
+    elif options.manifest:
+        manifest = json.loads(options.manifest.read_text(encoding='utf-8'))
+        calibration, evaluation = manifest['calibration'], manifest['evaluation']
+        voices = {name: {int(preset): weight for preset, weight in voice['weights'].items()}
+                  for name, voice in manifest['voices'].items() if voice['family'] == 'Supertonic'}
     else:
         voices = HOLDOUT
         calibration, evaluation = CALIBRATION_TEXT, EVALUATION_TEXT
@@ -168,9 +174,10 @@ def main():
         write_wav(output / f'{name}-calibration.wav', recording(engine, 0, phrases))
         for label, text in evaluation.items():
             write_wav(output / f'{name}-{label}-ref.wav', speak(engine, 0, text))
-    (output / 'holdout.json').write_text(json.dumps({
-        'calibration': calibration, 'evaluation': evaluation, 'voices': voices,
-    }, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    if not options.manifest:
+        (output / 'holdout.json').write_text(json.dumps({
+            'calibration': calibration, 'evaluation': evaluation, 'voices': voices,
+        }, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

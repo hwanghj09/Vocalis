@@ -1,0 +1,486 @@
+{
+  "summary": {
+    "q1": {
+      "before": {
+        "wespeaker": 0.848344,
+        "zipformer_cer": 0.082265,
+        "whisper_cer": 0.082265
+      },
+      "after": {
+        "wespeaker": 0.874423,
+        "zipformer_cer": 0.040598,
+        "whisper_cer": 0.082265
+      }
+    },
+    "q2": {
+      "before": {
+        "wespeaker": 0.781606,
+        "zipformer_cer": 0.02671,
+        "whisper_cer": 0.097222
+      },
+      "after": {
+        "wespeaker": 0.827924,
+        "zipformer_cer": 0.157265,
+        "whisper_cer": 0.152778
+      }
+    },
+    "q3": {
+      "before": {
+        "wespeaker": 0.861027,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.061966
+      },
+      "after": {
+        "wespeaker": 0.8858,
+        "zipformer_cer": 0.041667,
+        "whisper_cer": 0.13141
+      }
+    },
+    "q4": {
+      "before": {
+        "wespeaker": 0.906423,
+        "zipformer_cer": 0.013889,
+        "whisper_cer": 0.158974
+      },
+      "after": {
+        "wespeaker": 0.930661,
+        "zipformer_cer": 0.013889,
+        "whisper_cer": 0.172863
+      }
+    },
+    "q5": {
+      "before": {
+        "wespeaker": 0.889437,
+        "zipformer_cer": 0.198504,
+        "whisper_cer": 0.359401
+      },
+      "after": {
+        "wespeaker": 0.889437,
+        "zipformer_cer": 0.198504,
+        "whisper_cer": 0.359401
+      }
+    },
+    "q6": {
+      "before": {
+        "wespeaker": 0.941037,
+        "zipformer_cer": 0.254915,
+        "whisper_cer": 0.354487
+      },
+      "after": {
+        "wespeaker": 0.941037,
+        "zipformer_cer": 0.254915,
+        "whisper_cer": 0.354487
+      }
+    },
+    "all": {
+      "before": {
+        "wespeaker": 0.871312,
+        "zipformer_cer": 0.096047,
+        "whisper_cer": 0.185719
+      },
+      "after": {
+        "wespeaker": 0.891547,
+        "zipformer_cer": 0.117806,
+        "whisper_cer": 0.208867
+      }
+    }
+  },
+  "utterances": {
+    "q1-greeting": {
+      "text": "반가워요. 제 말이 또렷하게 들리나요?",
+      "voice": "q1",
+      "before": {
+        "wespeaker": 0.835586,
+        "campplus": 0.904591,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "반가워요. 제 말이 또렷하게 들리나요?",
+        "whisper": "반가워요. 제말이 또렷하게 들리나요?",
+        "seconds": 3.858141
+      },
+      "after": {
+        "wespeaker": 0.874977,
+        "campplus": 0.907242,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "반가워요. 제 말이 또렷하게 들리나요?",
+        "whisper": "반가워요. 제말이 또렷하게 들리나요?",
+        "seconds": 3.669569
+      }
+    },
+    "q1-linking": {
+      "text": "꽃잎을 밟지 말고 앞문을 닫아 주세요. 값을 보고 책을 골라요.",
+      "voice": "q1",
+      "before": {
+        "wespeaker": 0.851524,
+        "campplus": 0.933984,
+        "zipformer_cer": 0.208333,
+        "whisper_cer": 0.208333,
+        "zipformer": "꽃잎을 밟지 말고 안무를 닫아주세요. 갑슬 보고 책을 골라요.",
+        "whisper": "꽃립을 밟지 말고 안무을 다다주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.968798
+      },
+      "after": {
+        "wespeaker": 0.89037,
+        "campplus": 0.933031,
+        "zipformer_cer": 0.083333,
+        "whisper_cer": 0.208333,
+        "zipformer": "꽃잎을 밟지 말고 앞문을 닫아주세요. 갑슬 보고 책을 골라요.",
+        "whisper": "꽃립을 밝지 말고 안무를 닫아주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.926122
+      }
+    },
+    "q1-long": {
+      "text": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+      "voice": "q1",
+      "before": {
+        "wespeaker": 0.857921,
+        "campplus": 0.853718,
+        "zipformer_cer": 0.038462,
+        "whisper_cer": 0.038462,
+        "zipformer": "어젯밤 비가 많이 와서 골목 끝에 무리고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "어제 밤 비가 많이 와서 골목 끝에 물이 보였어요 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요",
+        "seconds": 11.82458
+      },
+      "after": {
+        "wespeaker": 0.857921,
+        "campplus": 0.853718,
+        "zipformer_cer": 0.038462,
+        "whisper_cer": 0.038462,
+        "zipformer": "어젯밤 비가 많이 와서 골목 끝에 무리고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "어제 밤 비가 많이 와서 골목 끝에 물이 보였어요 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요",
+        "seconds": 11.82458
+      }
+    },
+    "q2-greeting": {
+      "text": "반가워요. 제 말이 또렷하게 들리나요?",
+      "voice": "q2",
+      "before": {
+        "wespeaker": 0.745969,
+        "campplus": 0.725619,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "반가워요. 제 말이 또렷하게 들리나요?",
+        "whisper": "반가워요. 제 말이 또렷하게 들리나요?",
+        "seconds": 3.73542
+      },
+      "after": {
+        "wespeaker": 0.862289,
+        "campplus": 0.813948,
+        "zipformer_cer": 0.266667,
+        "whisper_cer": 0.0,
+        "zipformer": "방과 여 제 말이 또렷하게 들리나요?",
+        "whisper": "반가워요. 제말이 또렷하게 들리나요?",
+        "seconds": 3.752925
+      }
+    },
+    "q2-linking": {
+      "text": "꽃잎을 밟지 말고 앞문을 닫아 주세요. 값을 보고 책을 골라요.",
+      "voice": "q2",
+      "before": {
+        "wespeaker": 0.757805,
+        "campplus": 0.704989,
+        "zipformer_cer": 0.041667,
+        "whisper_cer": 0.291667,
+        "zipformer": "꽃잎을 밟지 말고 안 문을 닫아주세요 값을 보고 책을 골라요.",
+        "whisper": "꽃립을 발끼마요. 앞문을 다주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.75288
+      },
+      "after": {
+        "wespeaker": 0.780439,
+        "campplus": 0.743168,
+        "zipformer_cer": 0.166667,
+        "whisper_cer": 0.458333,
+        "zipformer": "꽃 입을 밟지 말고 안 문을 닫아주세요. 갑슬 보고 책을 골라요.",
+        "whisper": "꽃립을 발빨 말고 안무를 다주세요. 값을 보고 체크를 골라요.",
+        "seconds": 5.66966
+      }
+    },
+    "q2-long": {
+      "text": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+      "voice": "q2",
+      "before": {
+        "wespeaker": 0.841043,
+        "campplus": 0.696116,
+        "zipformer_cer": 0.038462,
+        "whisper_cer": 0.0,
+        "zipformer": "어 재판 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요",
+        "seconds": 11.321406
+      },
+      "after": {
+        "wespeaker": 0.841043,
+        "campplus": 0.696116,
+        "zipformer_cer": 0.038462,
+        "whisper_cer": 0.0,
+        "zipformer": "어 재판 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요",
+        "seconds": 11.321406
+      }
+    },
+    "q3-greeting": {
+      "text": "반가워요. 제 말이 또렷하게 들리나요?",
+      "voice": "q3",
+      "before": {
+        "wespeaker": 0.814558,
+        "campplus": 0.784555,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "반가워요. 제 말이 또렷하게 들리나요?",
+        "whisper": "반가워요. 제말이 또렷하게 들리나요?",
+        "seconds": 3.740998
+      },
+      "after": {
+        "wespeaker": 0.862911,
+        "campplus": 0.866431,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "반가워요. 제 말이 또렷하게 들리나요?",
+        "whisper": "반가워요. 제말이 또렷하게 들리나요?",
+        "seconds": 3.544671
+      }
+    },
+    "q3-linking": {
+      "text": "꽃잎을 밟지 말고 앞문을 닫아 주세요. 값을 보고 책을 골라요.",
+      "voice": "q3",
+      "before": {
+        "wespeaker": 0.870225,
+        "campplus": 0.833662,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.166667,
+        "zipformer": "꽃잎을 밟지 말고 앞문을 닫아주세요. 값을 보고 책을 골라요.",
+        "whisper": "꽃립을 발끝지 말고 안 문을 닫아주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.784717
+      },
+      "after": {
+        "wespeaker": 0.896189,
+        "campplus": 0.870971,
+        "zipformer_cer": 0.125,
+        "whisper_cer": 0.375,
+        "zipformer": "꽃잎을 밟지 말고 안 문을 닫아주세요. 갑슬 보고 책을 골라요.",
+        "whisper": "꽃립을 발끼마고 안무를 다다주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.733243
+      }
+    },
+    "q3-long": {
+      "text": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+      "voice": "q3",
+      "before": {
+        "wespeaker": 0.898299,
+        "campplus": 0.884147,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.019231,
+        "zipformer": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "어제 밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "seconds": 11.43737
+      },
+      "after": {
+        "wespeaker": 0.898299,
+        "campplus": 0.884147,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.019231,
+        "zipformer": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "어제 밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "seconds": 11.43737
+      }
+    },
+    "q4-greeting": {
+      "text": "반가워요. 제 말이 또렷하게 들리나요?",
+      "voice": "q4",
+      "before": {
+        "wespeaker": 0.846609,
+        "campplus": 0.851534,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.066667,
+        "zipformer": "반가워요. 제 말이 또렷하게 들리나요?",
+        "whisper": "반가워요. 제발이 또렷하게 들리나요?",
+        "seconds": 3.5839
+      },
+      "after": {
+        "wespeaker": 0.884113,
+        "campplus": 0.90257,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.066667,
+        "zipformer": "반가워요. 제 말이 또렷하게 들리나요?",
+        "whisper": "반가워요. 제발이 또렷하게 들리나요?",
+        "seconds": 3.265896
+      }
+    },
+    "q4-linking": {
+      "text": "꽃잎을 밟지 말고 앞문을 닫아 주세요. 값을 보고 책을 골라요.",
+      "voice": "q4",
+      "before": {
+        "wespeaker": 0.916651,
+        "campplus": 0.922187,
+        "zipformer_cer": 0.041667,
+        "whisper_cer": 0.333333,
+        "zipformer": "꽃잎을 밟지 말고 안 문을 닫아주세요 값을 보고 책을 골라요.",
+        "whisper": "껀니플 밟지 말고 안무늘 다 주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.420862
+      },
+      "after": {
+        "wespeaker": 0.951863,
+        "campplus": 0.902535,
+        "zipformer_cer": 0.041667,
+        "whisper_cer": 0.375,
+        "zipformer": "꽃잎을 밟지 말고 안 문을 닫아주세요. 값을 보고 책을 골라요.",
+        "whisper": "꽃니플 발빛말고 안무를 다다주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.161859
+      }
+    },
+    "q4-long": {
+      "text": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+      "voice": "q4",
+      "before": {
+        "wespeaker": 0.956008,
+        "campplus": 0.952034,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.076923,
+        "zipformer": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "이제 밤 비가 많이 와서 골목 끝에 물이 고였어요 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼져있는 지 확인해 주세요",
+        "seconds": 10.483084
+      },
+      "after": {
+        "wespeaker": 0.956008,
+        "campplus": 0.952034,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.076923,
+        "zipformer": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "이제 밤 비가 많이 와서 골목 끝에 물이 고였어요 우산을 접고 건물 안으로 들어가세요 문을 닫고 나면 불이 꺼져있는 지 확인해 주세요",
+        "seconds": 10.483084
+      }
+    },
+    "q5-greeting": {
+      "text": "반가워요. 제 말이 또렷하게 들리나요?",
+      "voice": "q5",
+      "before": {
+        "wespeaker": 0.906066,
+        "campplus": 0.755376,
+        "zipformer_cer": 0.4,
+        "whisper_cer": 0.533333,
+        "zipformer": "다가와요. 제 말이 뚜레 소리 들리나요?",
+        "whisper": "다가와요. 제발이 뚫을 서기 들이나요?",
+        "seconds": 5.38195
+      },
+      "after": {
+        "wespeaker": 0.906066,
+        "campplus": 0.755376,
+        "zipformer_cer": 0.4,
+        "whisper_cer": 0.533333,
+        "zipformer": "다가와요. 제 말이 뚜레 소리 들리나요?",
+        "whisper": "다가와요. 제발이 뚫을 서기 들이나요?",
+        "seconds": 5.38195
+      }
+    },
+    "q5-linking": {
+      "text": "꽃잎을 밟지 말고 앞문을 닫아 주세요. 값을 보고 책을 골라요.",
+      "voice": "q5",
+      "before": {
+        "wespeaker": 0.80542,
+        "campplus": 0.421712,
+        "zipformer_cer": 0.041667,
+        "whisper_cer": 0.333333,
+        "zipformer": "꽃잎을 밟지 말고 암 문을 닫아주세요 값을 보고 책을 골라요.",
+        "whisper": "꽃립을 발찌마시고 안무를 닫아주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.887664
+      },
+      "after": {
+        "wespeaker": 0.80542,
+        "campplus": 0.421712,
+        "zipformer_cer": 0.041667,
+        "whisper_cer": 0.333333,
+        "zipformer": "꽃잎을 밟지 말고 암 문을 닫아주세요 값을 보고 책을 골라요.",
+        "whisper": "꽃립을 발찌마시고 안무를 닫아주세요. 값을 보고 책을 골라요.",
+        "seconds": 5.887664
+      }
+    },
+    "q5-long": {
+      "text": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+      "voice": "q5",
+      "before": {
+        "wespeaker": 0.956824,
+        "campplus": 0.952999,
+        "zipformer_cer": 0.153846,
+        "whisper_cer": 0.211538,
+        "zipformer": "어저건 비가 많이 와서 골목 끝에 무리고 왔어요. 우산을 적고 검은 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "어제번 비가 많이 와서 골목 끝에 무리고 왔어요 우산을 잡고 건물한으로 들어갈세요 문을 닫고 나면 부릴 거졌는지 확인해주세요",
+        "seconds": 11.567528
+      },
+      "after": {
+        "wespeaker": 0.956824,
+        "campplus": 0.952999,
+        "zipformer_cer": 0.153846,
+        "whisper_cer": 0.211538,
+        "zipformer": "어저건 비가 많이 와서 골목 끝에 무리고 왔어요. 우산을 적고 검은 안으로 들어가세요 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+        "whisper": "어제번 비가 많이 와서 골목 끝에 무리고 왔어요 우산을 잡고 건물한으로 들어갈세요 문을 닫고 나면 부릴 거졌는지 확인해주세요",
+        "seconds": 11.567528
+      }
+    },
+    "q6-greeting": {
+      "text": "반가워요. 제 말이 또렷하게 들리나요?",
+      "voice": "q6",
+      "before": {
+        "wespeaker": 0.914107,
+        "campplus": 0.775777,
+        "zipformer_cer": 0.466667,
+        "whisper_cer": 0.4,
+        "zipformer": "다가와요 제 말이 뚫은 소리 들이나요?",
+        "whisper": "다가와요. 지말이 뚫을 사게 들리나요?",
+        "seconds": 5.38195
+      },
+      "after": {
+        "wespeaker": 0.914107,
+        "campplus": 0.775777,
+        "zipformer_cer": 0.466667,
+        "whisper_cer": 0.4,
+        "zipformer": "다가와요 제 말이 뚫은 소리 들이나요?",
+        "whisper": "다가와요. 지말이 뚫을 사게 들리나요?",
+        "seconds": 5.38195
+      }
+    },
+    "q6-linking": {
+      "text": "꽃잎을 밟지 말고 앞문을 닫아 주세요. 값을 보고 책을 골라요.",
+      "voice": "q6",
+      "before": {
+        "wespeaker": 0.934845,
+        "campplus": 0.773012,
+        "zipformer_cer": 0.125,
+        "whisper_cer": 0.375,
+        "zipformer": "꽃집을 받지 말고 간문을 닫아주세요 값을 보고 책을 골라요.",
+        "whisper": "꽃집을 받치 마이거가 문을 닫아주세요. 가슴 보고 책을 골라요.",
+        "seconds": 6.531338
+      },
+      "after": {
+        "wespeaker": 0.934845,
+        "campplus": 0.773012,
+        "zipformer_cer": 0.125,
+        "whisper_cer": 0.375,
+        "zipformer": "꽃집을 받지 말고 간문을 닫아주세요 값을 보고 책을 골라요.",
+        "whisper": "꽃집을 받치 마이거가 문을 닫아주세요. 가슴 보고 책을 골라요.",
+        "seconds": 6.531338
+      }
+    },
+    "q6-long": {
+      "text": "어젯밤 비가 많이 와서 골목 끝에 물이 고였어요. 우산을 접고 건물 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요.",
+      "voice": "q6",
+      "before": {
+        "wespeaker": 0.97416,
+        "campplus": 0.960768,
+        "zipformer_cer": 0.173077,
+        "whisper_cer": 0.288462,
+        "zipformer": "어,빤 비가 많이 와서 골목 끝에 무리고 써요. 우산을 적고 검은 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요",
+        "whisper": "어젯밤 비가 많이 와서 골목 끝에 무리구였어요 우산을 적고 건물한으로 들어갈세요 무를 닦은 남은 부리 꺼져는지 확인해주세요",
+        "seconds": 11.567528
+      },
+      "after": {
+        "wespeaker": 0.97416,
+        "campplus": 0.960768,
+        "zipformer_cer": 0.173077,
+        "whisper_cer": 0.288462,
+        "zipformer": "어,빤 비가 많이 와서 골목 끝에 무리고 써요. 우산을 적고 검은 안으로 들어가세요. 문을 닫고 나면 불이 꺼졌는지 확인해 주세요",
+        "whisper": "어젯밤 비가 많이 와서 골목 끝에 무리구였어요 우산을 적고 건물한으로 들어갈세요 무를 닦은 남은 부리 꺼져는지 확인해주세요",
+        "seconds": 11.567528
+      }
+    }
+  }
+}

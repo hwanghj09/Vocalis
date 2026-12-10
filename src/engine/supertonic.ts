@@ -11,8 +11,23 @@ export const DEFAULT_KOREAN_STYLE = 4
 export const KOREAN_STYLES = 10
 const PAUSE = Math.round(0.18 * SUPERTONIC_SPEECH_RATE)
 
-function clauses(text: string) {
-  const sentences = text.match(/[^.!?…\n]+[.!?…]*/gu) ?? []
+const syllables = (text: string) => text.match(/[가-힣]/gu)?.length ?? 0
+
+export function supertonicPhrases(text: string, connectShort = false) {
+  const sentences = text.split('\n').flatMap(paragraph => {
+    const parts = paragraph.match(/[^.!?…]+[.!?…]*/gu)?.map(part => part.trim()).filter(Boolean) ?? []
+    if (!connectShort) return parts
+    const groups: string[] = []
+    for (const part of parts) {
+      const previous = groups.at(-1)
+      // Give a brief opening phrase context without joining full sentences or questions.
+      if (previous && previous.endsWith('.') && syllables(previous) <= 6
+        && syllables(previous) + syllables(part) <= 20) {
+        groups[groups.length - 1] += ' ' + part
+      } else groups.push(part)
+    }
+    return groups
+  })
   return sentences.flatMap(sentence => {
     const pieces: string[] = []
     let line = ''
@@ -84,8 +99,9 @@ function noise(length: number) {
   return data
 }
 
-export async function makeSupertonicSpeech(engineUrl: string, text: string, progress?: (fraction: number) => void, styleWeights?: readonly number[]) {
-  const phrases = clauses(text)
+export async function makeSupertonicSpeech(engineUrl: string, text: string, progress?: (fraction: number) => void,
+  styleWeights?: readonly number[], connectShort = false) {
+  const phrases = supertonicPhrases(text, connectShort)
   if (!phrases.length) throw new Error('읽을 수 있는 한글을 입력하세요.')
   const [index, styles] = await Promise.all([asset(engineUrl, 'unicode_indexer.bin'), asset(engineUrl, 'voice.bin')])
   const indexer = new Int32Array(index)

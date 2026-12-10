@@ -5,7 +5,7 @@ import { nativeResonanceCandidates } from './native-voice-resonance'
 import { validVoiceprint, voiceSimilarity, type SpeakerProfile } from './speaker-profile'
 import { measureSpeaker } from './speaker-verifier'
 import { planSpeechPitch } from './speech-pitch'
-import { makeSupertonicSpeech, SUPERTONIC_SPEECH_RATE } from './supertonic'
+import { makeSupertonicSpeech, supertonicPhrases, SUPERTONIC_SPEECH_RATE } from './supertonic'
 import { matchVoiceBalance } from './voice-balance'
 import { loadVoiceModel } from './voice-runtime'
 import type { InferenceSession } from 'onnxruntime-web/wasm'
@@ -64,11 +64,18 @@ export function estimateKoreanBlend(voiceprint: number[], previous?: number[]) {
   return best
 }
 
+export function hasKssVoice(voiceprint?: number[]) {
+  return validVoiceprint(voiceprint) && voiceSimilarity(atlas.mimic3, voiceprint) >= 0.78
+}
+
 export function canSpeakWithKss(text: string, voiceprint: number[]) {
-  if (voiceSimilarity(atlas.mimic3, voiceprint) < 0.78) return false
+  if (!hasKssVoice(voiceprint)) return false
   const clauses = text.match(/[^.!?…\n]+/gu)?.map(clause => clause.match(/[가-힣]/gu)?.length ?? 0) ?? []
-  // The VITS model often drops or repeats syllables in brief clauses.
   return clauses.length > 0 && clauses.every(length => length >= 10)
+}
+
+function canUseSteadyKssOpening(text: string, voiceprint: number[]) {
+  return hasKssVoice(voiceprint) && supertonicPhrases(text, true).length === 1 && supertonicPhrases(text).length === 2
 }
 
 async function voiceMatch(session: InferenceSession, wave: Float32Array, rate: number, voiceprint: number[]) {
@@ -97,7 +104,7 @@ async function verifiedStyle(session: InferenceSession, wave: Float32Array<Array
     best = candidate
     score = trial
   }
-  return score.minimum >= 0.64 ? best : undefined
+  return score.minimum >= 0.64 ? { samples: best, score } : undefined
 }
 
 export async function speakWithKoreanStyle(wasm: string, text: string, speaker: SpeakerProfile, steps: number,
@@ -107,7 +114,8 @@ export async function speakWithKoreanStyle(wasm: string, text: string, speaker: 
   const weights = estimateKoreanStyle(voiceprint)
   const alternate = estimateKoreanBlend(voiceprint, weights)
   const styles = [weights, alternate].filter(style => style !== undefined)
-  const kss = canSpeakWithKss(text, voiceprint)
+  const steadyKssOpening = canUseSteadyKssOpening(text, voiceprint)
+  const kss = steadyKssOpening || canSpeakWithKss(text, voiceprint)
   if (!kss && !styles.length) return undefined
 
   const session = await loadVoiceModel(wasm, 'campplus_q8')
@@ -118,14 +126,30 @@ export async function speakWithKoreanStyle(wasm: string, text: string, speaker: 
   try {
     if (kss) {
       const { makeKoreanSpeech, KOREAN_SPEECH_RATE } = await import('./korean-speech')
-      const wave = await makeKoreanSpeech(wasm, text, fraction => progress(fraction / attempts))
-      balanced = await verifiedStyle(session, wave, KOREAN_SPEECH_RATE, speaker, voiceprint, voiceSimilarity(atlas.mimic3, voiceprint) < 0.92)
+      // Duration noise can swallow syllables in a very short first clause.
+      const wave = await makeKoreanSpeech(wasm, text, fraction => progress(fraction / attempts), steadyKssOpening)
+      const native = await verifiedStyle(session, wave, KOREAN_SPEECH_RATE, speaker, voiceprint,
+        voiceSimilarity(atlas.mimic3, voiceprint) < 0.92)
+      if (native && (!steadyKssOpening || native.score.minimum >= 0.78)) balanced = native.samples
       if (balanced) { rate = KOREAN_SPEECH_RATE; pronunciation = 'korean-vits' }
     }
-    for (const [index, style] of styles.entries()) {
-      if (balanced) break
-      const wave = await makeSupertonicSpeech(wasm, text, fraction => progress((Number(kss) + index + fraction) / attempts), style)
-      balanced = await verifiedStyle(session, wave, rate, speaker, voiceprint)
+    if (!balanced) {
+      const connected = supertonicPhrases(text, true).length < supertonicPhrases(text).length
+      let best: Awaited<ReturnType<typeof verifiedStyle>>
+      for (const [index, style] of styles.entries()) {
+        const report = (fraction: number) => progress((Number(kss) + index + fraction) / attempts)
+        const wave = await makeSupertonicSpeech(wasm, text, report, style, connected && !best)
+        const trial = await verifiedStyle(session, wave, rate, speaker, voiceprint)
+        if (!trial) continue
+        if (!best || (trial.score.mean > best.score.mean + 0.035 && trial.score.minimum >= best.score.minimum - 0.02
+          && Math.abs(Math.log(trial.samples.length / best.samples.length)) <= 0.22)) best = trial
+        if (!connected || best.score.mean >= 0.78 || best.samples.length > rate * 4.8) break
+      }
+      if (!best && connected) for (const style of styles) {
+        best = await verifiedStyle(session, await makeSupertonicSpeech(wasm, text, undefined, style), rate, speaker, voiceprint)
+        if (best) break
+      }
+      balanced = best?.samples
     }
   } finally { await session.release() }
   if (!balanced) return undefined

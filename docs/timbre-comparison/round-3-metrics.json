@@ -1,0 +1,486 @@
+{
+  "summary": {
+    "r1": {
+      "before": {
+        "wespeaker": 0.936798,
+        "zipformer_cer": 0.014493,
+        "whisper_cer": 0.122044
+      },
+      "after": {
+        "wespeaker": 0.945506,
+        "zipformer_cer": 0.014493,
+        "whisper_cer": 0.122044
+      }
+    },
+    "r2": {
+      "before": {
+        "wespeaker": 0.919367,
+        "zipformer_cer": 0.072464,
+        "whisper_cer": 0.153826
+      },
+      "after": {
+        "wespeaker": 0.923,
+        "zipformer_cer": 0.072464,
+        "whisper_cer": 0.153826
+      }
+    },
+    "r3": {
+      "before": {
+        "wespeaker": 0.904231,
+        "zipformer_cer": 0.028986,
+        "whisper_cer": 0.136537
+      },
+      "after": {
+        "wespeaker": 0.902101,
+        "zipformer_cer": 0.028986,
+        "whisper_cer": 0.136537
+      }
+    },
+    "r4": {
+      "before": {
+        "wespeaker": 0.940748,
+        "zipformer_cer": 0.096945,
+        "whisper_cer": 0.116196
+      },
+      "after": {
+        "wespeaker": 0.947084,
+        "zipformer_cer": 0.049326,
+        "whisper_cer": 0.116196
+      }
+    },
+    "r5": {
+      "before": {
+        "wespeaker": 0.922427,
+        "zipformer_cer": 0.269914,
+        "whisper_cer": 0.345174
+      },
+      "after": {
+        "wespeaker": 0.926381,
+        "zipformer_cer": 0.246105,
+        "whisper_cer": 0.249936
+      }
+    },
+    "r6": {
+      "before": {
+        "wespeaker": 0.905077,
+        "zipformer_cer": 0.278559,
+        "whisper_cer": 0.345847
+      },
+      "after": {
+        "wespeaker": 0.905077,
+        "zipformer_cer": 0.278559,
+        "whisper_cer": 0.345847
+      }
+    },
+    "all": {
+      "before": {
+        "wespeaker": 0.921441,
+        "zipformer_cer": 0.126893,
+        "whisper_cer": 0.203271
+      },
+      "after": {
+        "wespeaker": 0.924858,
+        "zipformer_cer": 0.114989,
+        "whisper_cer": 0.187398
+      }
+    }
+  },
+  "utterances": {
+    "r1-greeting": {
+      "text": "오랜만이에요. 같이 이야기할까요?",
+      "voice": "r1",
+      "before": {
+        "wespeaker": 0.918651,
+        "campplus": 0.781039,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "오랜만이에요. 같이 이야기할까요?",
+        "whisper": "오랜만이에요 같이 이야기할까요?",
+        "seconds": 3.645714
+      },
+      "after": {
+        "wespeaker": 0.944774,
+        "campplus": 0.872488,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "오랜만이에요. 같이 이야기할까요?",
+        "whisper": "오랜만이에요 같이 이야기할까요?",
+        "seconds": 3.538549
+      }
+    },
+    "r1-linking": {
+      "text": "밖에 널어 둔 옷을 걷고, 책상 위에 쌓인 책을 정리해 주세요.",
+      "voice": "r1",
+      "before": {
+        "wespeaker": 0.940736,
+        "campplus": 0.961788,
+        "zipformer_cer": 0.043478,
+        "whisper_cer": 0.26087,
+        "zipformer": "밖에 널어둔 옷을 걷고 책상 위에 싸인 책을 정리해 주세요.",
+        "whisper": "밖에 너러든 옷을 것 같고, 책상 위에 사인 책을 정리해 주세요.",
+        "seconds": 5.654331
+      },
+      "after": {
+        "wespeaker": 0.940736,
+        "campplus": 0.961788,
+        "zipformer_cer": 0.043478,
+        "whisper_cer": 0.26087,
+        "zipformer": "밖에 널어둔 옷을 걷고 책상 위에 싸인 책을 정리해 주세요.",
+        "whisper": "밖에 너러든 옷을 것 같고, 책상 위에 사인 책을 정리해 주세요.",
+        "seconds": 5.654331
+      }
+    },
+    "r1-long": {
+      "text": "지하철에서 내려 출구까지 천천히 걸었어요. 건널목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+      "voice": "r1",
+      "before": {
+        "wespeaker": 0.951008,
+        "campplus": 0.936289,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.105263,
+        "zipformer": "지하철에서 내려 출구까지 천천히 걸었어요. 건널 목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "지하철에서 내려 출북까지 천천히 걸었어요. 건너목을 지나서 공원 안으로 들어오세요. 안낫판을 일고 오른쪽길로 가면 작은 연모신 나옵니다.",
+        "seconds": 13.271156
+      },
+      "after": {
+        "wespeaker": 0.951008,
+        "campplus": 0.936289,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.105263,
+        "zipformer": "지하철에서 내려 출구까지 천천히 걸었어요. 건널 목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "지하철에서 내려 출북까지 천천히 걸었어요. 건너목을 지나서 공원 안으로 들어오세요. 안낫판을 일고 오른쪽길로 가면 작은 연모신 나옵니다.",
+        "seconds": 13.271156
+      }
+    },
+    "r2-greeting": {
+      "text": "오랜만이에요. 같이 이야기할까요?",
+      "voice": "r2",
+      "before": {
+        "wespeaker": 0.868189,
+        "campplus": 0.831639,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "오랜만이에요. 같이 이야기할까요?",
+        "whisper": "오랜만이에요 같이 이야기할까요?",
+        "seconds": 3.408753
+      },
+      "after": {
+        "wespeaker": 0.879088,
+        "campplus": 0.843883,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "오랜만이에요. 같이 이야기할까요?",
+        "whisper": "오랜만이에요 같이 이야기할까요?",
+        "seconds": 3.16712
+      }
+    },
+    "r2-linking": {
+      "text": "밖에 널어 둔 옷을 걷고, 책상 위에 쌓인 책을 정리해 주세요.",
+      "voice": "r2",
+      "before": {
+        "wespeaker": 0.948229,
+        "campplus": 0.915153,
+        "zipformer_cer": 0.217391,
+        "whisper_cer": 0.391304,
+        "zipformer": "밖에 러두 옷을 컸고 책상 위에 싸인 책을 정리해주세요.",
+        "whisper": "밖에 너로두 놓을 것과 책상의 사인책을 정리해 주세요.",
+        "seconds": 4.943764
+      },
+      "after": {
+        "wespeaker": 0.948229,
+        "campplus": 0.915153,
+        "zipformer_cer": 0.217391,
+        "whisper_cer": 0.391304,
+        "zipformer": "밖에 러두 옷을 컸고 책상 위에 싸인 책을 정리해주세요.",
+        "whisper": "밖에 너로두 놓을 것과 책상의 사인책을 정리해 주세요.",
+        "seconds": 4.943764
+      }
+    },
+    "r2-long": {
+      "text": "지하철에서 내려 출구까지 천천히 걸었어요. 건널목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+      "voice": "r2",
+      "before": {
+        "wespeaker": 0.941683,
+        "campplus": 0.913709,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.070175,
+        "zipformer": "지하철에서 내려 출구까지 천천히 걸었어요. 건널 목을 지나서 공원 안으로 들어오세요 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "지하철에서 내려 출발까지 천천히 걸었어요. 건너목을 지나서 공원 안으로 들어오세요. 안 내 판을 읽고 오른쪽길로 가면 작은 연무신 나옵니다.",
+        "seconds": 11.653197
+      },
+      "after": {
+        "wespeaker": 0.941683,
+        "campplus": 0.913709,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.070175,
+        "zipformer": "지하철에서 내려 출구까지 천천히 걸었어요. 건널 목을 지나서 공원 안으로 들어오세요 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "지하철에서 내려 출발까지 천천히 걸었어요. 건너목을 지나서 공원 안으로 들어오세요. 안 내 판을 읽고 오른쪽길로 가면 작은 연무신 나옵니다.",
+        "seconds": 11.653197
+      }
+    },
+    "r3-greeting": {
+      "text": "오랜만이에요. 같이 이야기할까요?",
+      "voice": "r3",
+      "before": {
+        "wespeaker": 0.872873,
+        "campplus": 0.831197,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "오랜만이에요. 같이 이야기할까요?",
+        "whisper": "오랜만이에요 같이 이야기할까요?",
+        "seconds": 3.593333
+      },
+      "after": {
+        "wespeaker": 0.866482,
+        "campplus": 0.89708,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "오랜만이에요. 같이 이야기할까요?",
+        "whisper": "오랜만이에요 같이 이야기할까요?",
+        "seconds": 3.485896
+      }
+    },
+    "r3-linking": {
+      "text": "밖에 널어 둔 옷을 걷고, 책상 위에 쌓인 책을 정리해 주세요.",
+      "voice": "r3",
+      "before": {
+        "wespeaker": 0.91733,
+        "campplus": 0.878408,
+        "zipformer_cer": 0.086957,
+        "whisper_cer": 0.304348,
+        "zipformer": "밖에 널어두 옷을 걷고 책상 위에 싸인 책을 정리해주세요.",
+        "whisper": "밖에 너러든 옷을 거고 책상의 사인책을 정리해 주세요.",
+        "seconds": 5.57093
+      },
+      "after": {
+        "wespeaker": 0.91733,
+        "campplus": 0.878408,
+        "zipformer_cer": 0.086957,
+        "whisper_cer": 0.304348,
+        "zipformer": "밖에 널어두 옷을 걷고 책상 위에 싸인 책을 정리해주세요.",
+        "whisper": "밖에 너러든 옷을 거고 책상의 사인책을 정리해 주세요.",
+        "seconds": 5.57093
+      }
+    },
+    "r3-long": {
+      "text": "지하철에서 내려 출구까지 천천히 걸었어요. 건널목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+      "voice": "r3",
+      "before": {
+        "wespeaker": 0.92249,
+        "campplus": 0.921217,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.105263,
+        "zipformer": "지하철에서 내려 출구까지 천천히 걸었어요. 건널 목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "지하철에서 내려 출국까지 천천히 걸었어요 건너목을 지나서 공원 안으로 들어오세요 안낫판을 일고 오른쪽길로 가면 작은 연무시나 옵니다",
+        "seconds": 13.077596
+      },
+      "after": {
+        "wespeaker": 0.92249,
+        "campplus": 0.921217,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.105263,
+        "zipformer": "지하철에서 내려 출구까지 천천히 걸었어요. 건널 목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "지하철에서 내려 출국까지 천천히 걸었어요 건너목을 지나서 공원 안으로 들어오세요 안낫판을 일고 오른쪽길로 가면 작은 연무시나 옵니다",
+        "seconds": 13.077596
+      }
+    },
+    "r4-greeting": {
+      "text": "오랜만이에요. 같이 이야기할까요?",
+      "voice": "r4",
+      "before": {
+        "wespeaker": 0.913895,
+        "campplus": 0.874126,
+        "zipformer_cer": 0.142857,
+        "whisper_cer": 0.0,
+        "zipformer": "오랜만에 같이 이야기할까요?",
+        "whisper": "오랜만이에요 같이 이야기할까요?",
+        "seconds": 3.554422
+      },
+      "after": {
+        "wespeaker": 0.932904,
+        "campplus": 0.912953,
+        "zipformer_cer": 0.0,
+        "whisper_cer": 0.0,
+        "zipformer": "오랜만이에요. 같이 이야기할까요?",
+        "whisper": "오랜만이에요 같이 이야기할까요?",
+        "seconds": 3.441497
+      }
+    },
+    "r4-linking": {
+      "text": "밖에 널어 둔 옷을 걷고, 책상 위에 쌓인 책을 정리해 주세요.",
+      "voice": "r4",
+      "before": {
+        "wespeaker": 0.94716,
+        "campplus": 0.937888,
+        "zipformer_cer": 0.130435,
+        "whisper_cer": 0.26087,
+        "zipformer": "밖에 러든 옷을 걷고 책상 위에 쌓인 책을 정리해주세요.",
+        "whisper": "밖에 너러든 옷을 것 같고, 책상 위에서 인책을 정리해 주세요.",
+        "seconds": 5.501587
+      },
+      "after": {
+        "wespeaker": 0.94716,
+        "campplus": 0.937888,
+        "zipformer_cer": 0.130435,
+        "whisper_cer": 0.26087,
+        "zipformer": "밖에 러든 옷을 걷고 책상 위에 쌓인 책을 정리해주세요.",
+        "whisper": "밖에 너러든 옷을 것 같고, 책상 위에서 인책을 정리해 주세요.",
+        "seconds": 5.501587
+      }
+    },
+    "r4-long": {
+      "text": "지하철에서 내려 출구까지 천천히 걸었어요. 건널목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+      "voice": "r4",
+      "before": {
+        "wespeaker": 0.961188,
+        "campplus": 0.946593,
+        "zipformer_cer": 0.017544,
+        "whisper_cer": 0.087719,
+        "zipformer": "지하철에서 내려 출구까지 천천히 걸었어요. 건널목을 지나서 공원 안으로 들어오세요. 안내판을 잃고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "지하철에서 내려 출국까지 천천히 걸었어요. 건너목을 지나서 공원 안으로 들어오세요. 안낫판을 읽고 오른쪽길로 가면 작은 연모시나 옵니다.",
+        "seconds": 12.911383
+      },
+      "after": {
+        "wespeaker": 0.961188,
+        "campplus": 0.946593,
+        "zipformer_cer": 0.017544,
+        "whisper_cer": 0.087719,
+        "zipformer": "지하철에서 내려 출구까지 천천히 걸었어요. 건널목을 지나서 공원 안으로 들어오세요. 안내판을 잃고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "지하철에서 내려 출국까지 천천히 걸었어요. 건너목을 지나서 공원 안으로 들어오세요. 안낫판을 읽고 오른쪽길로 가면 작은 연모시나 옵니다.",
+        "seconds": 12.911383
+      }
+    },
+    "r5-greeting": {
+      "text": "오랜만이에요. 같이 이야기할까요?",
+      "voice": "r5",
+      "before": {
+        "wespeaker": 0.905401,
+        "campplus": 0.772599,
+        "zipformer_cer": 0.285714,
+        "whisper_cer": 0.285714,
+        "zipformer": "모른 매니에요. 같이 이야기할까요?",
+        "whisper": "오랜만이에요. 같이 여길까요?",
+        "seconds": 4.244172
+      },
+      "after": {
+        "wespeaker": 0.917261,
+        "campplus": 0.883201,
+        "zipformer_cer": 0.214286,
+        "whisper_cer": 0.0,
+        "zipformer": "우리만에요 같이 이야기할까요?",
+        "whisper": "오랜만이에요. 같이 이야기할까요?",
+        "seconds": 4.174512
+      }
+    },
+    "r5-linking": {
+      "text": "밖에 널어 둔 옷을 걷고, 책상 위에 쌓인 책을 정리해 주세요.",
+      "voice": "r5",
+      "before": {
+        "wespeaker": 0.920024,
+        "campplus": 0.933419,
+        "zipformer_cer": 0.26087,
+        "whisper_cer": 0.521739,
+        "zipformer": "밖에 너 옷은 걷고 책상 위에 싸인 책을 정해주세요",
+        "whisper": "닫게 너로두고 수, 거고, 책상의 사인측을 정리해 주세요.",
+        "seconds": 5.48898
+      },
+      "after": {
+        "wespeaker": 0.920024,
+        "campplus": 0.933419,
+        "zipformer_cer": 0.26087,
+        "whisper_cer": 0.521739,
+        "zipformer": "밖에 너 옷은 걷고 책상 위에 싸인 책을 정해주세요",
+        "whisper": "닫게 너로두고 수, 거고, 책상의 사인측을 정리해 주세요.",
+        "seconds": 5.48898
+      }
+    },
+    "r5-long": {
+      "text": "지하철에서 내려 출구까지 천천히 걸었어요. 건널목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+      "voice": "r5",
+      "before": {
+        "wespeaker": 0.941857,
+        "campplus": 0.940134,
+        "zipformer_cer": 0.263158,
+        "whisper_cer": 0.22807,
+        "zipformer": "지하철에서 내려 출구까지 1000정 걸었어요. 걸 지나서 고문 안으로 들어오세요. 아 옛날 판을 입고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "제하철에서 내려 출국까지 천천히 걸었어요. 건너을무글 지나서 공원 안으로 들어세요. 안을판을 읽고 오른쪽길로 가면 작은 연무신 아웃입니다.",
+        "seconds": 12.925896
+      },
+      "after": {
+        "wespeaker": 0.941857,
+        "campplus": 0.940134,
+        "zipformer_cer": 0.263158,
+        "whisper_cer": 0.22807,
+        "zipformer": "지하철에서 내려 출구까지 1000정 걸었어요. 걸 지나서 고문 안으로 들어오세요. 아 옛날 판을 입고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "제하철에서 내려 출국까지 천천히 걸었어요. 건너을무글 지나서 공원 안으로 들어세요. 안을판을 읽고 오른쪽길로 가면 작은 연무신 아웃입니다.",
+        "seconds": 12.925896
+      }
+    },
+    "r6-greeting": {
+      "text": "오랜만이에요. 같이 이야기할까요?",
+      "voice": "r6",
+      "before": {
+        "wespeaker": 0.878891,
+        "campplus": 0.757491,
+        "zipformer_cer": 0.285714,
+        "whisper_cer": 0.357143,
+        "zipformer": "오랜에요 다시 이야기할까요?",
+        "whisper": "오랜만이에요. 같이 여겼나요?",
+        "seconds": 4.244172
+      },
+      "after": {
+        "wespeaker": 0.878891,
+        "campplus": 0.757491,
+        "zipformer_cer": 0.285714,
+        "whisper_cer": 0.357143,
+        "zipformer": "오랜에요 다시 이야기할까요?",
+        "whisper": "오랜만이에요. 같이 여겼나요?",
+        "seconds": 4.244172
+      }
+    },
+    "r6-linking": {
+      "text": "밖에 널어 둔 옷을 걷고, 책상 위에 쌓인 책을 정리해 주세요.",
+      "voice": "r6",
+      "before": {
+        "wespeaker": 0.910813,
+        "campplus": 0.938777,
+        "zipformer_cer": 0.304348,
+        "whisper_cer": 0.434783,
+        "zipformer": "밖에 러스 걷고 책상 위에 싸인 책을 정해주세요.",
+        "whisper": "밖에 너로두울 수 거고 책상의 사인책을 정해 주세요",
+        "seconds": 5.48898
+      },
+      "after": {
+        "wespeaker": 0.910813,
+        "campplus": 0.938777,
+        "zipformer_cer": 0.304348,
+        "whisper_cer": 0.434783,
+        "zipformer": "밖에 러스 걷고 책상 위에 싸인 책을 정해주세요.",
+        "whisper": "밖에 너로두울 수 거고 책상의 사인책을 정해 주세요",
+        "seconds": 5.48898
+      }
+    },
+    "r6-long": {
+      "text": "지하철에서 내려 출구까지 천천히 걸었어요. 건널목을 지나서 공원 안으로 들어오세요. 안내판을 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+      "voice": "r6",
+      "before": {
+        "wespeaker": 0.925526,
+        "campplus": 0.948485,
+        "zipformer_cer": 0.245614,
+        "whisper_cer": 0.245614,
+        "zipformer": "지하철에서 내려 출구까지 1000정 걸었어요. 걸을 지나서 고문 안으로 들어오세요. 아내 파는데 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "제하철에서 내려 출국까지 천천히 걸었어요. 건너의 목을 지나서 공원 안으로 들어져요. 안을판을 입고 오른쪽길로 가면 작은 엉무신 아웃입니다.",
+        "seconds": 12.925896
+      },
+      "after": {
+        "wespeaker": 0.925526,
+        "campplus": 0.948485,
+        "zipformer_cer": 0.245614,
+        "whisper_cer": 0.245614,
+        "zipformer": "지하철에서 내려 출구까지 1000정 걸었어요. 걸을 지나서 고문 안으로 들어오세요. 아내 파는데 읽고 오른쪽 길로 가면 작은 연못이 나옵니다.",
+        "whisper": "제하철에서 내려 출국까지 천천히 걸었어요. 건너의 목을 지나서 공원 안으로 들어져요. 안을판을 입고 오른쪽길로 가면 작은 엉무신 아웃입니다.",
+        "seconds": 12.925896
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import anchors from '../src/engine/korean-style-anchors.json'
 import atlas from '../src/engine/korean-style-atlas.json'
 import { canSpeakWithKss, estimateKoreanBlend, estimateKoreanStyle } from '../src/engine/korean-style'
 import { nativeResonanceCandidates } from '../src/engine/native-voice-resonance'
+import { supertonicPhrases } from '../src/engine/supertonic'
 
 describe('reference-guided Korean synthesis', () => {
   it('uses a matching style without adding an unrelated preset', () => {
@@ -55,5 +56,23 @@ describe('reference-guided Korean synthesis', () => {
       expect(samples.every(Number.isFinite)).toBe(true)
       expect(samples.some((value, i) => Math.abs(value - source[i]) > 0.01)).toBe(true)
     }
+  })
+})
+
+describe('Korean phrase context', () => {
+  it('keeps a short opening and its continuation in the same model context', () => {
+    const text = '안녕하십니까. 오늘은 책을 읽어 볼까요?'
+    expect(supertonicPhrases(text, true)).toEqual([text])
+    expect(supertonicPhrases(text)).toEqual(['안녕하십니까.', '오늘은 책을 읽어 볼까요?'])
+  })
+
+  it('respects explicit breaks, questions and full sentences', () => {
+    const text = '괜찮으세요? 네.\n잠시 쉬세요.\n도서관으로 돌아가는 길에 지난주 이야기를 들었습니다. 늦게 도착했지만 친구들은 골목 끝에서 계속 기다렸습니다.'
+    expect(supertonicPhrases(text, true)).toEqual(supertonicPhrases(text))
+  })
+
+  it('keeps a short final sentence separate from a full opening sentence', () => {
+    const text = '꽃잎을 밟지 말고 앞문을 닫아 주세요. 값을 보고 책을 골라요.'
+    expect(supertonicPhrases(text, true)).toEqual(supertonicPhrases(text))
   })
 })
