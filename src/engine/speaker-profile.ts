@@ -28,6 +28,21 @@ export function normalizeSpeakerLevel(samples: Float32Array, rate: number) {
   return samples.map(sample => sample * gain)
 }
 
+// A low-level content recording can drive the neural converter out of its
+// usual speech range even though the words are audible. Correct only clearly
+// quiet takes; keep normal/loud speech and near-stationary noise unchanged.
+export function boostQuietSpeech(samples: Float32Array, rate: number) {
+  const levels = frameLevels(samples, Math.max(1, Math.round(rate / 50)))
+  const upper = percentile(levels, 0.9)
+  if (!(upper >= 0.001) || percentile(levels, 0.2) > upper * 0.3) return samples
+  const active = levels.filter(level => level > Math.max(0.00003, 0.075 * upper))
+  if (active.length < 14) return samples
+  const typical = percentile(active, 0.6)
+  const peak = samples.reduce((largest, sample) => Math.max(largest, Math.abs(sample)), 0)
+  const gain = Math.min(0.98 / peak, 10, 0.058 / typical)
+  return gain >= 2.5 ? samples.map(sample => sample * gain) : samples
+}
+
 export function voiceSimilarity(a: ArrayLike<number>, b: ArrayLike<number>) {
   let dot = 0, aPower = 0, bPower = 0
   for (let i = 0; i < a.length; i++) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptsTimbreCorrection, meanVoice, normalizeSpeakerLevel, refineTimbre, SPEAKER_CHANNELS, validSpeaker } from '../src/engine/speaker-profile'
+import { acceptsTimbreCorrection, boostQuietSpeech, meanVoice, normalizeSpeakerLevel, refineTimbre, SPEAKER_CHANNELS, validSpeaker } from '../src/engine/speaker-profile'
 import { acceptsSpeakerMatch } from '../src/engine/speaker-verifier'
 import { matchVoiceBalance, voiceBalance } from '../src/engine/voice-balance'
 
@@ -38,6 +38,22 @@ describe('speaker profile calibration', () => {
     expect(quiet.subarray(0, rate).every(sample => sample === 0)).toBe(true)
     expect(normal.every((sample, index) => Math.abs(sample - quiet[index]) < 1e-7)).toBe(true)
     expect(recording.slice(rate, 2 * rate)).toEqual(voice)
+  })
+
+  it('boosts quiet speech for conversion, without changing normal takes or stationary noise', () => {
+    const rate = 16000
+    const recording = new Float32Array(3 * rate)
+    const voice = Float32Array.from({ length: rate }, (_, i) => 0.14 * Math.sin(2 * Math.PI * 179 * i / rate))
+    recording.set(voice, rate)
+    const quiet = recording.map(sample => sample * 0.125)
+    expect(boostQuietSpeech(recording, rate)).toBe(recording)
+    const improved = boostQuietSpeech(quiet, rate)
+    expect(improved).toEqual(normalizeSpeakerLevel(quiet, rate))
+    expect(improved.subarray(0, rate).every(sample => sample === 0)).toBe(true)
+    expect(improved.length).toBe(quiet.length)
+    const stationary = Float32Array.from({ length: rate * 2 }, (_, i) => 0.005 * Math.sin(2 * Math.PI * 180 * i / rate))
+    expect(boostQuietSpeech(stationary, rate)).toBe(stationary)
+    expect(boostQuietSpeech(new Float32Array(rate), rate)).toEqual(new Float32Array(rate))
   })
 
   it('accepts a stronger target match and rejects an increase in source voice leakage', () => {

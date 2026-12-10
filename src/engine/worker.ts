@@ -10,8 +10,9 @@ import { calibrateTimbre, estimateReferenceModel, referenceProfile } from './ref
 import { transferVoice } from './voice-transfer'
 import { hasHangul, hasLatin, normalizeSpeechText } from './speech-text'
 import { applySpeechTimbre } from './timbre'
+import { shortenLongSilentGaps } from './speech-pauses'
 import { VOWEL_CALIBRATION_VERSION } from './vowel-calibration'
-import { SPEAKER_PROFILE_REVISION, validSpeaker, validVoiceprint, type SpeakerProfile } from './speaker-profile'
+import { boostQuietSpeech, SPEAKER_PROFILE_REVISION, validSpeaker, validVoiceprint, type SpeakerProfile } from './speaker-profile'
 import type { RecordingCue } from './reference-profile'
 
 async function recordedProfile(wasm: string, reference?: Float32Array, cues?: RecordingCue[], saved?: SpeakerProfile) {
@@ -57,7 +58,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
         case 'transfer': {
           const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
-          const converted = await recordedSpeech(data.wasm, data.speech, RATE, data.pitchSteps, speaker, progress, { calibrate: true, retainConsonants: true })
+          const converted = await recordedSpeech(data.wasm, boostQuietSpeech(data.speech, RATE), RATE, data.pitchSteps, speaker, progress, { calibrate: true, retainConsonants: true })
           if (converted) return converted
           const { samples } = transferVoice(await getChimera(data.wasm), data.speech, withPitch(data.voice, data.pitchSteps),
             progress, data.noiseReduced, data.timbre, data.prosody)
@@ -82,6 +83,12 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           const text = normalizeSpeechText(data.text)
           const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
           const korean = hasHangul(text) && !hasLatin(text)
+          const finish = (voice: GeneratedVoice) => ({
+            ...voice,
+            // Keep user-entered paragraph breaks, and the established multilingual
+            // timing. Only Korean neural speech has been validated for this edit.
+            samples: korean && !text.includes('\n') ? shortenLongSilentGaps(voice.samples, voice.rate) : voice.samples,
+          })
           let preset: Pick<GeneratedVoice, 'samples' | 'rate' | 'pronunciation'> | undefined
           let nativeDraft: Float32Array<ArrayBuffer> | undefined
           let nativeProgress = 0
@@ -96,7 +103,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
               }, draft => { nativeDraft = draft })
               if (native) {
                 progress(1)
-                return { ...native, method: 'neural', speaker } satisfies GeneratedVoice
+                return finish({ ...native, method: 'neural', speaker })
               }
             } catch (error) { console.warn('Reference-guided speech unavailable', error) }
           }
@@ -118,7 +125,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
             if (speaker) {
               const converted = await convert(draft, preset.rate, draftEnd, 0.72)
               if (converted && preservesSpeechDetail(draft, converted.samples, converted.rate)) {
-                return { ...converted, pronunciation: preset.pronunciation } satisfies GeneratedVoice
+                return finish({ ...converted, pronunciation: preset.pronunciation })
               }
             }
           } catch (error) { console.warn('Supertonic speech unavailable', error) }
@@ -132,7 +139,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
                 // Keep the established personalized VITS fallback. The motion
                 // check is calibrated to the Supertonic draft; applying it to
                 // VITS can reject otherwise valid recorded-voice conversions.
-                if (converted) return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
+                if (converted) return finish({ ...converted, pronunciation: 'korean-vits' })
               }
             } catch (error) { console.warn('Korean fallback speech unavailable', error) }
           }
@@ -144,7 +151,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
             const peak = adjusted.reduce((value, sample) => Math.max(value, Math.abs(sample)), 0)
             const samples = peak > 0.98 ? adjusted.map(sample => sample * (0.98 / peak)) : adjusted
             progress(1)
-            return { ...preset, samples, method: 'preset', speaker } satisfies GeneratedVoice
+            return finish({ ...preset, samples, method: 'preset', speaker })
           }
           const engine = await getChimera(data.wasm)
           let dictionary = ''
