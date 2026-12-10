@@ -135,15 +135,33 @@ export async function verifyLiveTract(page) {
   const touch = await page.context().newCDPSession(page)
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
   const tap = async (locator, right = false) => {
-    await locator.scrollIntoViewIfNeeded()
+    // After resizing from desktop, force the target into the mobile viewport
+    // and wait until layout and hit testing agree on the point to be touched.
+    await locator.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }))
+    const handle = await locator.elementHandle()
+    await page.waitForFunction(({ element, right }) => {
+      const box = element.getBoundingClientRect()
+      const target = document.elementFromPoint(box.x + (right ? box.width - 12 : box.width / 2), box.y + box.height / 2)
+      return target && (target === element || element.contains(target))
+    }, { element: handle, right })
     const box = await locator.boundingBox()
     const point = { x: box.x + (right ? box.width - 12 : box.width / 2), y: box.y + box.height / 2 }
+    await handle.dispose()
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   await tap(button('지속 모음 재생'))
-  await page.waitForFunction(() => window.tractCapture.context.state === 'running' && window.tractCapture.blocks.some(block => block.some(value => Math.abs(value) > 0.0002)))
+  await button('지속 모음 정지').waitFor()
+  try {
+    await page.waitForFunction(() => window.tractCapture.context.state === 'running' && window.tractCapture.blocks.some(block => block.some(value => Math.abs(value) > 0.0002)))
+  } catch (error) {
+    console.error('Mobile tract state', await page.evaluate(() => ({
+      context: window.tractCapture?.context.state, blocks: window.tractCapture?.blocks.length,
+      alert: document.querySelector('.live-tract [role="alert"]')?.textContent,
+    })))
+    throw error
+  }
   const jaw = panel.getByRole('slider', { name: '턱 벌리기' })
   await tap(jaw, true)
   await page.waitForFunction(() => Number(document.querySelector('.live-tract input[aria-label="턱 벌리기"]')?.value) > 0)
