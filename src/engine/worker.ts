@@ -125,14 +125,14 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
           if (korean && (speaker || !preset)) {
             try {
               const { makeKoreanSpeech, KOREAN_SPEECH_RATE } = await import('./korean-speech')
-              const { preservesSpeechDetail } = await import('./consonant-detail')
               const spoken = await makeKoreanSpeech(data.wasm, text, fraction => progress(0.72 + 0.08 * fraction))
               preset ??= { samples: spoken, rate: KOREAN_SPEECH_RATE, pronunciation: 'korean-vits' }
               if (speaker) {
                 const converted = await convert(spoken, KOREAN_SPEECH_RATE, 0.80, 1, false)
-                if (converted && preservesSpeechDetail(spoken, converted.samples, converted.rate)) {
-                  return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
-                }
+                // Keep the established personalized VITS fallback. The motion
+                // check is calibrated to the Supertonic draft; applying it to
+                // VITS can reject otherwise valid recorded-voice conversions.
+                if (converted) return { ...converted, pronunciation: 'korean-vits' } satisfies GeneratedVoice
               }
             } catch (error) { console.warn('Korean fallback speech unavailable', error) }
           }
