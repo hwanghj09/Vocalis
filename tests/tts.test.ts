@@ -14,6 +14,8 @@ describe('text speech', async () => {
     expect(normalizeSpeechText('3개를 주문하고 20명에게 알려요.')).toContain('세 개를')
     expect(normalizeSpeechText('3개를 주문하고 20명에게 알려요.')).toContain('스무 명에게')
     expect(normalizeSpeechText('10월에는 2.5%입니다.')).toMatch(/시월에는.*이 점 오 퍼센트/)
+    expect(normalizeSpeechText('3시간 뒤에 만나요.')).toContain('세 시간')
+    expect(normalizeSpeechText('2개월 동안 쉬어요.')).toContain('이 개월')
     expect(() => normalizeSpeechText('   ')).toThrow()
     expect(() => normalizeSpeechText('あいう')).toThrow('한글 또는 영어')
   })

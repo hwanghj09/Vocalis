@@ -52,7 +52,7 @@ export function normalizeSpeechText(text: string) {
     const percent = raw.endsWith('%')
     const number = (percent ? raw.slice(0, -1) : raw).replaceAll(',', '')
     const end = cleaned.slice(offset + raw.length)
-    if (!percent && /^[1-9]\d?$/.test(number) && /^\s*(개|명|마리|권|장|병|잔|살|가지|대|시)(?![간대장])/.test(end)) {
+    if (!percent && /^[1-9]\d?$/.test(number) && /^\s*(?:시간|개(?!월)|명|마리|권|장|병|잔|살|가지|대|시)(?![간대장])/.test(end)) {
       return ' ' + nativeCount(Number(number)) + ' '
     }
     if (!percent && /^\s*월(?!요일)/.test(end) && (number === '6' || number === '10')) return number === '6' ? '유' : '시'
