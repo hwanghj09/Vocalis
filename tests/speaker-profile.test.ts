@@ -103,4 +103,18 @@ describe('speaker profile calibration', () => {
     expect(level(output) / level(input)).toBeCloseTo(1, 6)
     expect(high(output) / high(input)).toBeGreaterThan(1.15)
   })
+
+  it('reduces excess upper-mid resonance toward the reference without changing level', () => {
+    const rate = 16000
+    const tone = (sample: number, frequency: number) => Math.sin(2 * Math.PI * sample * frequency / rate)
+    const vowel = (amount: number) => Float32Array.from({ length: rate }, (_, i) => 0.2 * tone(i, 400) + amount * tone(i, 3100))
+    const input = vowel(0.12)
+    const output = matchVoiceBalance(input, rate, voiceBalance(vowel(0.03), rate), 0.35)
+    const component = (frequency: number) => output.reduce((sum, sample, i) => sum + sample * tone(i, frequency), 0)
+    const power = (samples: Float32Array) => samples.reduce((sum, sample) => sum + sample ** 2, 0)
+    expect(output).toHaveLength(input.length)
+    expect(power(output) / power(input)).toBeCloseTo(1, 6)
+    expect(20 * Math.log10(component(3100) / component(400))).toBeLessThan(-7.5)
+  })
+
 })
