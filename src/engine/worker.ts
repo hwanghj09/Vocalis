@@ -58,7 +58,7 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
         case 'inverse': return (await getChimera(data.wasm)).fit(data.target, data.voice, progress)
         case 'transfer': {
           const speaker = await recordedProfile(data.wasm, data.reference, data.cues, data.speaker)
-          const converted = await recordedSpeech(data.wasm, boostQuietSpeech(data.speech, RATE), RATE, data.pitchSteps, speaker, progress, { calibrate: true, retainConsonants: true })
+          const converted = await recordedSpeech(data.wasm, boostQuietSpeech(data.speech, RATE), RATE, data.pitchSteps, speaker, progress, { calibrate: true, retainConsonants: true, referenceProsody: data.prosody })
           if (converted) return converted
           const { samples } = transferVoice(await getChimera(data.wasm), data.speech, withPitch(data.voice, data.pitchSteps),
             progress, data.noiseReduced, data.timbre, data.prosody)

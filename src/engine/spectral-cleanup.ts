@@ -22,6 +22,7 @@ export function reduceSteadyNoise(input: Float32Array<ArrayBuffer>, progress?: (
   const pauses = levels.filter(level => level.power <= quiet)
   const hasPauses = pauses.length >= 5
   const pausePowers = pauses.map(pause => pause.power)
+  const pauseFloor = hasPauses ? percentile(pausePowers, 0.5) : 0
   if (hasPauses && percentile(pausePowers, 0.8) <= Math.max(1e-9, speech * 0.0003)) return input
   const changingNoise = hasPauses && percentile(pausePowers, 0.9) > 2.5 * percentile(pausePowers, 0.1)
 
@@ -64,6 +65,9 @@ export function reduceSteadyNoise(input: Float32Array<ArrayBuffer>, progress?: (
   const background = noise.slice()
   for (let start = HOP - SIZE; start < input.length; start += HOP) {
     spectrumAt(start)
+    const framePower = levels[start / HOP]?.power
+    const pauseConfidence = pauseFloor > 0 && framePower !== undefined
+      ? Math.max(0, Math.min(1, 3 - 2 * framePower / pauseFloor)) : 0
     for (let k = 0; k <= HALF; k++) {
       const power = real[k] ** 2 + imag[k] ** 2
       const floor = Math.max(1e-12, background[k])
@@ -75,7 +79,11 @@ export function reduceSteadyNoise(input: Float32Array<ArrayBuffer>, progress?: (
         background[k] = Math.max(noise[k] * 0.5, Math.min(noise[k] * 4, floor + change))
       }
       smoothedPower[k] = 0.35 * smoothedPower[k] + 0.65 * power
-      const gain = Math.max(0.08, 1 - 1.45 * floor / (smoothedPower[k] + 1e-12))
+      // Preserve short releases whose power rises faster than the running estimate.
+      // Near the measured noise floor, retain the existing suppression.
+      const onset = Math.min(1, Math.max(0, (posterior - 3) / 5))
+      const estimate = smoothedPower[k] + onset * Math.max(0, power - smoothedPower[k])
+      const gain = Math.max(0.08, 1 - 1.45 * floor / (estimate + 1e-12)) * (1 - 0.2 * pauseConfidence)
       real[k] *= gain
       imag[k] *= gain
       if (k && k < HALF) {

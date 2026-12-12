@@ -186,7 +186,7 @@ async function calibratedVoice(encoder: InferenceSession, render: RenderWindow, 
   if (input.length < 2.1 * MODEL_RATE || voiceSimilarity(source, values) > 0.955) return undefined
   if (textTimbre && !validVoiceprint(voiceprint)) return undefined
   // Test the whole phrase when it already fits in one conversion window.
-  const { first, last } = textTimbre && total <= CHUNK_FRAMES ? { first: 0, last: total } : calibrationWindow(input, total)
+  const { first, last } = total <= CHUNK_FRAMES ? { first: 0, last: total } : calibrationWindow(input, total)
   const initial = await render(first, last, baseline)
   const original = { first, last, samples: initial, timbre: baseline }
   const measured = textTimbre ? undefined : await encodeSpeaker(encoder, speakerClips(initial, MODEL_RATE), MODEL_RATE)

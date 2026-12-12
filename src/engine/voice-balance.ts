@@ -55,7 +55,15 @@ export function matchVoiceBalance(input: Float32Array<ArrayBuffer>, rate: number
   if (!measured) return input
   const difference = reference.map((value, band) => value - measured[band])
   const center = median(difference)
-  const gains = [1, ...difference.map(db => 10 ** (strength * clamp(db - center, -7, 7) / 20)), 1]
+  const gains = [1, ...difference.map((db, band) => {
+    const correction = clamp(db - center, -7, 7)
+    // Tame excess upper-mid resonance only where the reference's voiced
+    // spectrum is quieter. Taper both edges to avoid a narrow notch.
+    const hz = BANDS[band]
+    const presence = clamp((hz - 1500) / 900, 0, 1) * clamp((6000 - hz) / 1800, 0, 1)
+    const excess = Math.max(0, -correction - 2)
+    return 10 ** ((strength * correction - Math.min(0.2, strength) * presence * excess) / 20)
+  }), 1]
   const frequencies = [0, ...BANDS, RATE / 2]
   const real = new Float64Array(FFT_SIZE)
   const imag = new Float64Array(FFT_SIZE)

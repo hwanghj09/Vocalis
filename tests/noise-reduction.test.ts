@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { analyze, mean, median } from '../src/engine/analysis'
+import { analyze, mean, median, RATE } from '../src/engine/analysis'
 import { resample } from '../src/engine/audio'
 import { Chimera, DEFAULT_VOICE, SYNTH_RATE, VOWELS } from '../src/engine/chimera'
 import { CLEANUP_RATE, cleanRecording } from '../src/engine/noise-reduction'
+import { reduceSteadyNoise } from '../src/engine/spectral-cleanup'
 import { estimateReferenceModel, referenceProfile } from '../src/engine/reference-profile'
 
 function snr(clean: Float32Array, recorded: Float32Array) {
@@ -84,6 +85,26 @@ describe('recording noise reduction', async () => {
     if (process.env.VOCALIS_ACCURACY_REPORT) console.log('noisy reference recordings', JSON.stringify({ before, after, results }))
     expect(after).toBeLessThan(before * 0.65)
   }, 60000)
+
+  it('reduces the noise floor while preserving a brief high-frequency release', () => {
+    const noise = background(2 * RATE, 42, 'hiss').map(sample => 0.025 * sample)
+    const clean = noise.map((_, i) => {
+      const time = i / RATE
+      if (time >= 0.4 && time < 0.8) return 0.15 * Math.sin(2 * Math.PI * 175 * time)
+      if (time >= 0.9 && time < 0.93) return 0.035 * Math.sin(2 * Math.PI * 3100 * time)
+      return 0
+    })
+    const input = noise.map((sample, i) => sample + clean[i])
+    const reduced = reduceSteadyNoise(input)!
+    const pausePower = (samples: Float32Array) => samples.subarray(1.2 * RATE, 1.8 * RATE)
+      .reduce((power, sample) => power + sample ** 2, 0)
+    const release = clean.subarray(0.9 * RATE, 0.93 * RATE)
+    const energy = release.reduce((power, sample) => power + sample ** 2, 0)
+    const retained = release.reduce((dot, sample, i) => dot + sample * reduced[i + 0.9 * RATE], 0)
+    expect(reduced).toHaveLength(input.length)
+    expect(pausePower(reduced) / pausePower(input)).toBeLessThan(0.055)
+    expect(retained / energy).toBeGreaterThan(0.95)
+  })
 
   it('preserves a quiet-room take and reduces noise in a vowel with no pauses', async () => {
     const voice = { ...DEFAULT_VOICE, f0: 149, vowel: 'a' as const }
